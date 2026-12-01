@@ -40,9 +40,15 @@ La app es una **PWA**: Chrome la instala como una app normal (icono, pantalla co
 
 ### Opción A: GitHub Pages (la más cómoda)
 
-1. Sube este repositorio a GitHub (gratis) y activa **Settings → Pages**. Elige la rama `main` y la carpeta `/ (root)`. La app quedará en `https://TU-USUARIO.github.io/CHESSE/app/`.
-2. Abre esa dirección en Chrome para Android, menú ⋮ → **Instalar aplicación** (o "Añadir a pantalla de inicio").
-3. Ya está. A partir de aquí funciona en modo avión. Tus datos siguen solo en el móvil: GitHub solo sirve los ficheros.
+La app está preparada para publicarse desde este repositorio: hay un `index.html` en la raíz que redirige a `app/`, y un `.nojekyll`.
+
+1. Sube el código: `git push -u origin main`.
+2. En GitHub: **Settings → Pages → Build and deployment**. En *Source* elige *Deploy from a branch*, rama `main`, carpeta `/ (root)` y pulsa **Save**. Tarda uno o dos minutos.
+3. En el móvil, abre **https://asay-design.github.io/CHESSE/** en Chrome. La primera vez la página se recarga sola un instante: así activa el modo de varios hilos.
+4. Menú ⋮ → **Instalar aplicación** (o "Añadir a pantalla de inicio"). Aparece el icono del queso.
+5. Ya está: funciona en modo avión. Tus partidas y tu progreso se guardan solo en el móvil; GitHub solo sirve los ficheros.
+
+Cada vez que hagas `git push`, el móvil coge el código nuevo la próxima vez que abras la app con conexión.
 
 ### Opción B: 100 % local con Termux (sin subir nada a internet)
 
