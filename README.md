@@ -1,8 +1,8 @@
-# CHESSE ♟
+# CHESSE 🧀
 
 Ajedrez personal, gratuito y **sin conexión**, para el ordenador y el móvil Android:
 
-- **Juega contra un bot** de 12 niveles (de ~400 a 3000+ Elo), con reloj, deshacer y guardado automático.
+- **Juega contra un bot** de 12 niveles (de ~400 a 3000+ Elo), con tiempo infinito o reloj (incluido uno personalizado), velocidad de respuesta ajustable (al instante, fija o "humana" variable), deshacer y guardado automático.
 - **Análisis post-partida** al estilo de chess.com: precisión, gráfica de evaluación, jugadas clasificadas (brillante, mejor, imprecisión, error grave…), momentos clave y botón **Reintentar**.
 - **Profesor local**: explica cada jugada en español ("deja el alfil de c4 sin defensa…", "había mate en 2…", "era un ataque doble…") y te recomienda qué temas practicar. **No usa ninguna IA ni internet**: todo sale de Stockfish y de reglas de ajedrez.
 - **Puzzles**: 39.000 puzzles de Lichess (de 400 a 2900), rating Glicko-2, ruta por temas con tu % de acierto, **repaso con repetición espaciada** (incluye los errores de tus propias partidas) y **contrarreloj**.
@@ -19,12 +19,20 @@ Solo necesitas Python 3 (ya viene en Ubuntu) y un navegador.
 python3 serve.py
 ```
 
-Se abre `http://localhost:8765` en el navegador. Deja la terminal abierta mientras juegas (`Ctrl+C` para cerrar).
+Se abre `http://localhost:8765`. Deja la terminal abierta mientras juegas (`Ctrl+C` para cerrar). Si ya estaba en marcha, solo abre la ventana.
 
-**Para tenerla como una app más:**
+**Paquetes opcionales que la mejoran en el ordenador:**
 
-- En el menú de aplicaciones de Linux: ejecuta una vez `tools/instalar-lanzador.sh`. Aparecerá "CHESSE" en el menú.
-- En una ventana propia: en Chrome, Chromium o Edge, pulsa el icono **Instalar** de la barra de direcciones. Firefox no instala apps web en Linux, pero funciona igual en una pestaña.
+```bash
+sudo apt install stockfish        # análisis con el motor nativo (red completa, todos los núcleos)
+sudo snap install chromium        # la app se abre en su propia ventana, como un programa
+```
+
+- Con `stockfish` instalado, `serve.py` lo detecta y la app lo usa **para analizar**: es la red neuronal completa, más precisa que la "lite" del navegador. El bot sigue usando el motor del navegador, el mismo en el ordenador y en el móvil. En **Ajustes → Motor de análisis** ves cuál está en uso.
+- Sin instalar nada, el Stockfish del navegador ya usa varios hilos: `serve.py` envía las cabeceras COOP/COEP que lo permiten (en este equipo, 16 hilos y profundidad 20 en ~1,6 s por posición).
+- Con Chromium (o Chrome), `serve.py` abre la app en una ventana propia (`--app`). Si no lo tienes, usa tu navegador por defecto.
+
+**Para tenerla en el menú de aplicaciones:** ejecuta una vez `tools/instalar-lanzador.sh`. Aparecerá "CHESSE", con el icono del queso.
 
 ## Cómo usarla en el móvil (Android)
 
@@ -63,7 +71,7 @@ Cada dispositivo guarda sus propios datos. Para moverlos, usa **Ajustes → Copi
 
 | Fase | Funcionalidad | Dónde |
 |---|---|---|
-| 1. Bot | 12 niveles. Los bajos usan MultiPV y eligen jugadas "humanas" ponderadas por pérdida, con algún despiste. Los altos usan `UCI_LimitStrength`/`UCI_Elo`. Reloj (3+2 a 30 min), deshacer, tablas, rendirse, revancha y PGN. | `app/js/bot.js`, `app/js/views/play.js` |
+| 1. Bot | 12 niveles. Los bajos usan MultiPV y eligen jugadas "humanas" ponderadas por pérdida, con algún despiste. Los altos usan `UCI_LimitStrength`/`UCI_Elo`. Tiempo infinito, reloj (3+2 a 30 min o personalizado), retardo de respuesta (instantáneo, fijo o humano), deshacer, tablas, rendirse, revancha y PGN. | `app/js/bot.js`, `app/js/views/play.js` |
 | 2. Análisis | Stockfish evalúa cada posición (profundidad configurable, MultiPV 2). La evaluación se convierte en probabilidad de ganar (fórmula de Lichess). Cada jugada se clasifica y se calcula la precisión por jugador y por fase. Incluye gráfica, momentos clave, reintentar, explorar variantes con el motor en vivo e importar PGN de Lichess o chess.com. | `app/js/analysis.js`, `app/js/views/analysis.js` |
 | 2. Profesor | Reglas sobre las líneas del motor: mates perdidos o permitidos, material colgado (con el balance de la secuencia de capturas), ataques dobles, ocasiones perdidas, castigar errores del rival y principios de apertura. Al final resume qué practicar y enlaza a los puzzles de ese tema. | `app/js/teacher.js` |
 | 3. Puzzles | Rating Glicko-2, selección según tu nivel y la dificultad elegida, 60+ temas agrupados (fundamentos, tácticas, mates, finales), repaso espaciado (1, 3, 7, 16 y 35 días), contrarreloj y racha diaria. | `app/js/puzzles.js`, `app/js/views/puzzles.js` |
@@ -73,16 +81,16 @@ Cada dispositivo guarda sus propios datos. Para moverlos, usa **Ajustes → Copi
 ### Estructura
 
 ```
-serve.py                 servidor local (solo biblioteca estándar)
+serve.py                 servidor local (solo biblioteca estándar): cabeceras COOP/COEP y puente al Stockfish nativo
 app/                     la app (HTML + JS sin compilación)
   index.html, sw.js, manifest.webmanifest
   js/                    lógica (motor, tablero, bot, análisis, profesor, puzzles)
   js/views/              pantallas
-  vendor/stockfish/      Stockfish 19 lite (WASM, un hilo, 1,8 MB)
+  vendor/stockfish/      Stockfish 19 lite en WASM: multihilo (1,7 MB) y de un hilo (1,8 MB) como respaldo
   vendor/chessjs/        reglas del ajedrez
   data/puzzles.txt       39k puzzles (generado)
   data/openings.json     3.865 aperturas ECO (generado)
-tools/                   scripts para regenerar datos e iconos
+tools/                   scripts para regenerar datos e iconos (make_icons.py dibuja el queso)
 ```
 
 No hay paso de compilación: editas un `.js` y recargas la página.
@@ -106,7 +114,9 @@ Si cambias ficheros pesados (puzzles, motor), sube `VERSION` en `app/sw.js` para
 ## Decisiones
 
 - **PWA en vez de Flutter.** Un mismo código sirve para el ordenador y Android, no requiere SDKs (Android Studio, NDK, compiladores) y se prueba con recargar la página. Si algún día quieres un APK de verdad, esta misma carpeta se puede empaquetar con Capacitor.
-- **Stockfish "lite" de un hilo.** Pesa 1,8 MB, no necesita cabeceras especiales del servidor y, aun así, juega muy por encima de cualquier humano. Al nivel máximo y en el análisis es más que suficiente.
+- **Stockfish "lite" en el navegador, multihilo cuando se puede.** Pesa menos de 2 MB y juega muy por encima de cualquier humano. Usa varios hilos si la página está "aislada": `serve.py` envía las cabeceras, y en GitHub Pages las añade el service worker, que recarga la página una vez la primera vez. Si no, cae a la versión de un hilo.
+- **Motor nativo solo para analizar, y opcional.** En el ordenador, `serve.py` hace de puente (`/api/analyse`) con el Stockfish instalado. El bot no lo usa, para que juegue igual en el ordenador y en el móvil.
+- **Iconos SVG propios en vez de emojis**, para que se vean igual en todos los sistemas. La paleta es turquesa apagado con resaltes en amarillo pastel; las variables están al principio de `app/css/app.css`.
 - **Profesor sin LLM.** Las explicaciones se generan con reglas verificadas por el motor, así que nunca se inventan jugadas. Más adelante se podría añadir, como opción, un modelo pequeño local que redacte los textos.
 
 ## Próximos pasos (fases 4 y 5)

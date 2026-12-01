@@ -6,6 +6,7 @@ import { settings } from '../store.js';
 import { THEMES, THEME_GROUPS, themeName, themeDesc } from '../themes.js';
 import { loadPuzzles, getState, recordAttempt, pickPuzzle, dueReviews, resolveReview, themeCounts, setRushBest } from '../puzzles.js';
 import { line as fmtLine } from '../notation.js';
+import { icon } from '../icons.js';
 
 const DIFF = { '-300': 'Muy fácil', '-150': 'Fácil', '0': 'Normal', '150': 'Difícil', '300': 'Muy difícil' };
 
@@ -40,15 +41,15 @@ export async function viewPuzzlesHome(root) {
         h('div', { class: 'big' }, Math.round(s.rating) + (provisional ? '?' : '')),
         h('div', { class: 'muted small' }, provisional ? 'Provisional: resuelve unos cuantos para afinarlo' : `±${Math.round(s.rd * 2)}`)),
       spark,
-      h('div', {}, h('div', { class: 'muted' }, 'Racha'), h('div', { class: 'big' }, '🔥 ' + (s.streak || 0)))),
+      h('div', {}, h('div', { class: 'muted' }, 'Racha'), h('div', { class: 'big streak' }, icon('flame'), String(s.streak || 0)))),
     h('div', { class: 'modes' },
-      h('a', { class: 'mode primary', href: '#/puzzles/play?mode=rated' }, h('strong', {}, '🧩 Puzzles'), h('span', {}, 'Puzzles a tu nivel. Suben o bajan tu rating.')),
-      h('a', { class: 'mode', href: '#/puzzles/play?mode=review' }, h('strong', {}, `🔁 Repaso (${due.length})`), h('span', {}, 'Los que fallaste y los errores de tus partidas, con repetición espaciada.')),
-      h('a', { class: 'mode', href: '#/puzzles/play?mode=rush' }, h('strong', {}, '⏱ Contrarreloj'), h('span', {}, `3 minutos, 3 fallos. Récord: ${s.rushBest || 0}`)),
+      h('a', { class: 'mode primary', href: '#/puzzles/play?mode=rated' }, h('strong', {}, icon('puzzle'), 'Puzzles'), h('span', {}, 'Puzzles a tu nivel. Suben o bajan tu rating.')),
+      h('a', { class: 'mode', href: '#/puzzles/play?mode=review' }, h('strong', {}, icon('repeat'), `Repaso`, due.length ? h('b', { class: 'pill' }, due.length) : ''), h('span', {}, 'Los que fallaste y los errores de tus partidas, con repetición espaciada.')),
+      h('a', { class: 'mode', href: '#/puzzles/play?mode=rush' }, h('strong', {}, icon('zap'), 'Contrarreloj'), h('span', {}, `3 minutos, 3 fallos. Récord: ${s.rushBest || 0}`)),
     ),
     h('div', { class: 'card' }, h('label', {}, 'Dificultad: '), diffSel),
     weak.length || fundamentals.length ? h('div', { class: 'card' },
-      h('h3', {}, '🎓 Recomendado para ti'),
+      h('h3', {}, icon('target'), 'Recomendado para ti'),
       h('div', { class: 'themes' }, ...weak.map((w) => themeBtn(w.t)), ...fundamentals.slice(0, Math.max(0, 4 - weak.length)).map(themeBtn))) : '',
     ...THEME_GROUPS.map((g) => h('div', { class: 'card' }, h('h3', {}, g),
       h('div', { class: 'themes' }, ...Object.keys(THEMES).filter((t) => THEMES[t][2] === g && counts[t]).map(themeBtn)))),
@@ -75,7 +76,7 @@ export async function viewPuzzlePlay(root, params) {
   const mode = params.get('mode') || 'rated';
   const theme = params.get('theme');
   await loadPuzzles();
-  const engine = analysisEngine();
+  const engine = await analysisEngine();
   let destroyed = false;
   let rushTimer = null;
   const rush = mode === 'rush' ? { score: 0, strikes: 0, end: 0, started: false } : null;
@@ -103,7 +104,7 @@ export async function viewPuzzlePlay(root, params) {
     const modeName = { rated: 'Puzzles', theme: `Tema: ${themeName(theme)}`, review: 'Repaso', rush: 'Contrarreloj' }[mode];
     const parts = [h('div', { class: 'big' }, modeName)];
     if (rush) parts.push(h('div', { class: 'rush' }, h('span', { class: 'clock' }, rush.started ? fmtClock(Math.max(0, rush.end - Date.now())) : '3:00'),
-      h('span', {}, `✔ ${rush.score}`), h('span', { class: 'strikes' }, '✖'.repeat(rush.strikes) + '·'.repeat(3 - rush.strikes))));
+      h('span', { class: 'ok' }, icon('check'), String(rush.score)), h('span', { class: 'strikes' }, ...[0, 1, 2].map((i) => icon('x', i < rush.strikes ? 'on' : '')))));
     else if (mode === 'review') parts.push(h('div', { class: 'muted' }, `Quedan ${reviewQueue.length} por repasar`));
     title.replaceChildren(...parts);
   }
@@ -117,7 +118,7 @@ export async function viewPuzzlePlay(root, params) {
       while (reviewQueue.length && !p) p = await resolveReview(reviewQueue.shift());
       if (!p) {
         header();
-        msg.replaceChildren(h('div', { class: 'coach-title' }, '✅ Repaso completado'), h('p', {}, 'No te quedan puzzles pendientes por hoy. Los que falles en los puzzles normales y los errores de tus partidas analizadas aparecerán aquí.'));
+        msg.replaceChildren(h('div', { class: 'coach-title' }, icon('check'), 'Repaso completado'), h('p', {}, 'No te quedan puzzles pendientes por hoy. Los que falles en los puzzles normales y los errores de tus partidas analizadas aparecerán aquí.'));
         actions.replaceChildren(h('a', { class: 'button primary', href: '#/puzzles' }, 'Volver'));
         return;
       }
@@ -158,14 +159,14 @@ export async function viewPuzzlePlay(root, params) {
   function actionsPlaying() {
     const btns = [];
     if (mode !== 'rush') {
-      btns.push(h('button', { onclick: hint }, '💡 Pista'));
-      btns.push(h('button', { onclick: showSolution }, '👁 Solución'));
-    } else btns.push(h('button', { onclick: () => fail(true) }, 'Saltar'));
+      btns.push(h('button', { onclick: hint }, icon('bulb'), 'Pista'));
+      btns.push(h('button', { onclick: showSolution }, icon('eye'), 'Solución'));
+    } else btns.push(h('button', { onclick: () => fail(true) }, icon('skip'), 'Saltar'));
     actions.replaceChildren(...btns);
   }
 
   function actionsDone() {
-    const btns = [h('button', { class: 'primary', onclick: nextPuzzle }, 'Siguiente ▶')];
+    const btns = [h('button', { class: 'primary', onclick: nextPuzzle }, 'Siguiente', icon('next'))];
     btns.push(h('a', { class: 'button', href: '#/puzzles' }, 'Menú'));
     actions.replaceChildren(...btns);
   }
@@ -214,7 +215,7 @@ export async function viewPuzzlePlay(root, params) {
       playSound('bad');
       board.setPosition(test.fen(), { lastMove: m });
       board.setMarks({ [m.to]: 'bad' });
-      msg.lastChild.textContent = '✖ No es eso. ' + (mode === 'rush' ? '' : 'Inténtalo de nuevo.');
+      msg.lastChild.textContent = 'No es eso. ' + (mode === 'rush' ? '' : 'Inténtalo de nuevo.');
       if (!st.failed) { st.failed = true; record(false); }
       if (mode === 'rush') { setTimeout(() => fail(false), 600); return; }
       st.busy = true;
@@ -227,7 +228,7 @@ export async function viewPuzzlePlay(root, params) {
     board.setMarks({ [m.to]: 'great' });
     soundForMove(m, st.chess);
     if (st.step >= P.moves.length || st.chess.isCheckmate()) return finishPuzzle(!st.failed);
-    msg.lastChild.textContent = '✔ ¡Bien! Sigue…';
+    msg.lastChild.textContent = '¡Bien! Sigue…';
     st.busy = true;
     setTimeout(() => {
       if (destroyed || !st) return;
@@ -260,7 +261,7 @@ export async function viewPuzzlePlay(root, params) {
     const themes = P.themes.filter((t) => THEMES[t]).map(themeName).join(' · ');
     const delta = recorded ? recorded.after - recorded.before : null;
     msg.replaceChildren(
-      h('div', { class: 'coach-title' }, success ? '✅ ¡Resuelto!' : '❌ Puzzle fallado'),
+      h('div', { class: 'coach-title ' + (success ? 'good' : 'bad') }, icon(success ? 'check' : 'x'), success ? '¡Resuelto!' : 'Puzzle fallado'),
       delta != null ? h('p', {}, `Rating: ${recorded.after} (${delta >= 0 ? '+' : ''}${delta})`) : '',
       h('p', { class: 'muted' }, P.custom ? 'Posición de una partida tuya' : `Puzzle de ${P.rating}${themes ? ' · ' + themes : ''}`),
       h('p', { class: 'muted small' }, 'Solución: ' + fmtLine(P.fen, uciLineToSan(P.fen, P.moves))),
@@ -284,13 +285,13 @@ export async function viewPuzzlePlay(root, params) {
     clearInterval(rushTimer);
     if (st) st.done = true;
     const record = await setRushBest(rush.score);
-    msg.replaceChildren(h('div', { class: 'coach-title' }, '⏱ Fin de la contrarreloj'),
-      h('p', { class: 'big' }, `${rush.score} puzzles`), record ? h('p', {}, '🏆 ¡Nuevo récord!') : '');
+    msg.replaceChildren(h('div', { class: 'coach-title' }, icon('zap'), 'Fin de la contrarreloj'),
+      h('p', { class: 'big' }, `${rush.score} puzzles`), record ? h('p', { class: 'hl' }, icon('trophy'), '¡Nuevo récord!') : '');
     actions.replaceChildren(h('button', { class: 'primary', onclick: () => viewPuzzlePlay(root, params) }, 'Otra vez'), h('a', { class: 'button', href: '#/puzzles' }, 'Menú'));
   }
 
   if (rush) {
-    msg.replaceChildren(h('div', { class: 'coach-title' }, '⏱ Contrarreloj'), h('p', {}, 'Resuelve todos los puzzles que puedas en 3 minutos. Empiezan fáciles y se ponen difíciles. Tres fallos y se acaba.'));
+    msg.replaceChildren(h('div', { class: 'coach-title' }, icon('zap'), 'Contrarreloj'), h('p', {}, 'Resuelve todos los puzzles que puedas en 3 minutos. Empiezan fáciles y se ponen difíciles. Tres fallos y se acaba.'));
     actions.replaceChildren(h('button', { class: 'primary', onclick: () => {
       rush.started = true;
       rush.end = Date.now() + 180000;

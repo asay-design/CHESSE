@@ -6,6 +6,9 @@ import { viewPuzzlesHome, viewPuzzlePlay } from './views/puzzles.js';
 import { viewGames } from './views/games.js';
 import { viewSettings } from './views/settings.js';
 import { reviewCount } from './puzzles.js';
+import { svgIcon } from './icons.js';
+
+$$('[data-icon]').forEach((el) => { el.innerHTML = svgIcon(el.dataset.icon); });
 
 const main = $('#view');
 let cleanup = null;
@@ -48,4 +51,12 @@ route();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
+  // La primera vez que el service worker toma el control, recarga una vez para que
+  // la página quede aislada (COOP/COEP) y Stockfish pueda usar varios hilos.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!self.crossOriginIsolated && !sessionStorage.getItem('chesse:coi')) {
+      sessionStorage.setItem('chesse:coi', '1');
+      location.reload();
+    }
+  });
 }

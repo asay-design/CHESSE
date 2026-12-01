@@ -1,16 +1,58 @@
 // Pantalla de juego contra el bot.
-import { Chess, h, $, uid, tryMove, fmtClock, soundForMove, playSound } from '../util.js';
+import { Chess, h, uid, tryMove, fmtClock, soundForMove, playSound } from '../util.js';
 import { Board } from '../board.js';
 import { Engine } from '../engine.js';
 import { LEVELS, levelInfo, botMove } from '../bot.js';
 import { store, settings, saveGame } from '../store.js';
 import { san as fmtSan } from '../notation.js';
+import { icon } from '../icons.js';
 
-const TIMES = { 'sin': null, '3+2': [3, 2], '5+0': [5, 0], '10+0': [10, 0], '15+10': [15, 10], '30+0': [30, 0] };
-const TIME_LABEL = { 'sin': 'Sin reloj', '3+2': '3+2', '5+0': '5 min', '10+0': '10 min', '15+10': '15+10', '30+0': '30 min' };
+// [minutos, incremento] · null = tiempo infinito
+const TIMES = { inf: null, '3+2': [3, 2], '5+0': [5, 0], '10+0': [10, 0], '15+10': [15, 10], '30+0': [30, 0] };
+const TIME_LABEL = { inf: ['infinity', 'Infinito'], '3+2': ['zap', '3+2'], '5+0': ['clock', '5 min'], '10+0': ['clock', '10 min'], '15+10': ['clock', '15+10'], '30+0': ['clock', '30 min'], custom: ['sliders', 'Personalizado'] };
 
 let engine = null;
 function playEngine() { if (!engine) engine = new Engine(); return engine; }
+
+/** Tiempo de "reflexión" del bot en ms según el ajuste. */
+export function botDelay(chess) {
+  const mode = settings.get('botDelayMode');
+  const secs = +settings.get('botDelay');
+  if (mode === 'instant') return 0;
+  if (mode === 'fixed') return secs * 1000;
+  // humano: varía según la posición
+  const n = chess.moves().length;
+  const last = chess.history({ verbose: true }).at(-1);
+  let f = 0.55 + Math.random() * 0.95;
+  if (n <= 3 || chess.inCheck()) f *= 0.45;
+  else if (last?.captured) f *= 0.7;
+  if (chess.history().length < 10) f *= 0.5;
+  if (n > 35) f *= 1.3;
+  return secs * 1000 * f;
+}
+
+const DELAY_LABEL = { instant: 'Al instante', fixed: 'Fijo', human: 'Humano (variable)' };
+
+/** Control del retardo del bot (también lo usa Ajustes). */
+export function delayControl() {
+  const wrap = h('div', { class: 'delay' });
+  const out = h('span', { class: 'muted' });
+  const range = h('input', { type: 'range', min: 0.5, max: 10, step: 0.5, value: settings.get('botDelay'),
+    oninput: (e) => { settings.set('botDelay', e.target.value); draw(); } });
+  const segEl = h('div', { class: 'seg' });
+  function draw() {
+    const mode = settings.get('botDelayMode');
+    segEl.replaceChildren(...Object.entries(DELAY_LABEL).map(([k, v]) =>
+      h('button', { class: mode === k ? 'on' : '', onclick: () => { settings.set('botDelayMode', k); draw(); } }, v)));
+    const s = (+settings.get('botDelay')).toFixed(1).replace('.0', '');
+    range.hidden = mode === 'instant';
+    out.textContent = mode === 'instant' ? 'Responde en cuanto calcula.'
+      : mode === 'fixed' ? `Siempre ${s} s.` : `Unos ${s} s de media: rápido con jugadas obvias, más lento en posiciones complicadas.`;
+  }
+  draw();
+  wrap.append(segEl, range, out);
+  return wrap;
+}
 
 export async function viewPlay(root) {
   const current = await store.get('current');
@@ -18,45 +60,65 @@ export async function viewPlay(root) {
   return setupScreen(root);
 }
 
+function seg(opts, get, set, onChange) {
+  const wrap = h('div', { class: 'seg' });
+  const draw = () => wrap.replaceChildren(...Object.entries(opts).map(([k, v]) => {
+    const [ic, label] = Array.isArray(v) ? v : [null, v];
+    return h('button', { class: get() === k ? 'on' : '', onclick: () => { set(k); draw(); onChange?.(); } }, ic ? icon(ic) : '', label);
+  }));
+  draw();
+  return wrap;
+}
+
 function setupScreen(root) {
   let level = settings.get('botLevel');
   let color = settings.get('botColor');
   let time = settings.get('time');
+  if (time === 'sin') time = 'inf';
   const lvlLabel = h('div', { class: 'big' });
   const updateLabel = () => {
     const L = levelInfo(level);
-    lvlLabel.textContent = `Nivel ${level + 1} · ${L.label} · ~${L.elo === 3000 ? '3000+' : L.elo} Elo`;
+    lvlLabel.replaceChildren(h('span', { class: 'hl' }, `Nivel ${level + 1}`), ` · ${L.label} · ~${L.elo === 3000 ? '3000+' : L.elo} Elo`);
   };
   const slider = h('input', { type: 'range', min: 0, max: LEVELS.length - 1, value: level, oninput: (e) => { level = +e.target.value; updateLabel(); } });
   updateLabel();
-  const seg = (opts, get, set) => {
-    const wrap = h('div', { class: 'seg' });
-    const draw = () => wrap.replaceChildren(...Object.entries(opts).map(([k, v]) =>
-      h('button', { class: get() === k ? 'on' : '', onclick: () => { set(k); draw(); } }, v)));
-    draw();
-    return wrap;
-  };
+
+  const cMin = h('input', { type: 'number', min: 1, max: 300, value: settings.get('customMin'), onchange: (e) => settings.set('customMin', e.target.value) });
+  const cInc = h('input', { type: 'number', min: 0, max: 120, value: settings.get('customInc'), onchange: (e) => settings.set('customInc', e.target.value) });
+  const custom = h('div', { class: 'custom-time' }, h('label', {}, cMin, ' minutos'), h('label', {}, '+ ', cInc, ' s por jugada'));
+  const showCustom = () => { custom.hidden = time !== 'custom'; };
+  showCustom();
+
   root.replaceChildren(h('div', { class: 'card setup' },
     h('h2', {}, 'Jugar contra el bot'),
     h('label', {}, 'Dificultad'), lvlLabel, slider,
     h('label', {}, 'Juegas con'),
     seg({ w: 'Blancas', b: 'Negras', r: 'Al azar' }, () => color, (v) => { color = v; }),
     h('label', {}, 'Ritmo'),
-    seg(TIME_LABEL, () => time, (v) => { time = v; }),
+    seg(TIME_LABEL, () => time, (v) => { time = v; }, showCustom),
+    custom,
+    h('label', {}, 'Velocidad de respuesta del bot'),
+    delayControl(),
     h('button', { class: 'primary wide', onclick: async () => {
       settings.set('botLevel', level); settings.set('botColor', color); settings.set('time', time);
       const userColor = color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : color;
-      const tc = TIMES[time];
-      const g = {
-        id: uid(), level, userColor, time, moves: [], startedAt: Date.now(), undos: 0,
-        clocks: tc ? { w: tc[0] * 60000, b: tc[0] * 60000 } : null, inc: tc ? tc[1] * 1000 : 0,
-      };
+      const tc = time === 'custom'
+        ? [Math.max(1, +cMin.value || 10), Math.max(0, +cInc.value || 0)]
+        : TIMES[time];
+      const g = newGame({ level, userColor, time: tc ? `${tc[0]}+${tc[1]}` : 'inf', tc });
       await store.set('current', g);
       await playEngine().newGame();
       gameScreen(root, g);
-    } }, 'Empezar'),
-    h('p', { class: 'muted' }, 'El bot es Stockfish 19 funcionando en tu dispositivo, sin conexión. En los niveles bajos elige entre varias jugadas candidatas para cometer errores "humanos".'),
+    } }, icon('pawn'), 'Empezar'),
+    h('p', { class: 'muted small' }, 'El bot es Stockfish 19 funcionando en tu dispositivo, sin conexión. En los niveles bajos elige entre varias jugadas candidatas para cometer errores "humanos".'),
   ));
+}
+
+function newGame({ level, userColor, time, tc }) {
+  return {
+    id: uid(), level, userColor, time, moves: [], startedAt: Date.now(), undos: 0,
+    tc: tc || null, clocks: tc ? { w: tc[0] * 60000, b: tc[0] * 60000 } : null, inc: tc ? tc[1] * 1000 : 0,
+  };
 }
 
 function gameScreen(root, g) {
@@ -87,10 +149,13 @@ function gameScreen(root, g) {
     h('div', { class: 'side-col' }, status, movesEl, actions)));
 
   function bars() {
-    const clk = (c) => (g.clocks ? h('span', { class: 'clock' + (chess.turn() === c && !g.result ? ' running' : '') + (g.clocks[c] < 20000 ? ' low' : '') }, fmtClock(g.clocks[c])) : '');
+    const clk = (c) => (g.clocks
+      ? h('span', { class: 'clock' + (chess.turn() === c && !g.result ? ' running' : '') + (g.clocks[c] < 20000 ? ' low' : '') }, fmtClock(g.clocks[c]))
+      : h('span', { class: 'clock inf', title: 'Tiempo infinito' }, icon('infinity')));
     const botC = g.userColor === 'w' ? 'b' : 'w';
-    topBar.replaceChildren(h('span', { class: 'name' }, '🤖 ' + botName), clk(botC));
-    botBar.replaceChildren(h('span', { class: 'name' }, '🙂 Tú'), clk(g.userColor));
+    const thinking = !g.result && chess.turn() === botC;
+    topBar.replaceChildren(h('span', { class: 'name' + (thinking ? ' thinking' : '') }, icon('bot'), botName), clk(botC));
+    botBar.replaceChildren(h('span', { class: 'name' }, icon('user'), 'Tú'), clk(g.userColor));
   }
 
   function renderMoves() {
@@ -108,16 +173,16 @@ function gameScreen(root, g) {
   function renderActions() {
     if (g.result) {
       actions.replaceChildren(
-        h('button', { class: 'primary', onclick: () => { location.hash = '#/analysis/' + g.id; } }, '🔍 Analizar partida'),
-        h('button', { onclick: async () => { await store.del('current'); setupScreen(root); } }, 'Nueva partida'),
-        h('button', { onclick: async () => { await store.del('current'); rematch(); } }, 'Revancha'),
+        h('button', { class: 'primary', onclick: () => { location.hash = '#/analysis/' + g.id; } }, icon('search'), 'Analizar partida'),
+        h('button', { onclick: async () => { await store.del('current'); setupScreen(root); } }, icon('plus'), 'Nueva'),
+        h('button', { onclick: async () => { await store.del('current'); rematch(); } }, icon('repeat'), 'Revancha'),
       );
     } else {
       actions.replaceChildren(
-        h('button', { onclick: undo, title: 'Deshacer' }, '↶ Deshacer'),
-        h('button', { onclick: () => board.flip() }, '⇅ Girar'),
-        h('button', { onclick: offerDraw }, '½ Tablas'),
-        h('button', { class: 'danger', onclick: () => { if (confirm('¿Rendirte?')) finish(g.userColor === 'w' ? '0-1' : '1-0', 'abandono'); } }, '🏳 Rendirse'),
+        h('button', { onclick: undo, title: 'Deshacer' }, icon('undo'), 'Deshacer'),
+        h('button', { onclick: () => board.flip(), title: 'Girar tablero' }, icon('flip'), 'Girar'),
+        h('button', { onclick: offerDraw, title: 'Ofrecer tablas' }, icon('equal'), 'Tablas'),
+        h('button', { class: 'danger', onclick: () => { if (confirm('¿Rendirte?')) finish(g.userColor === 'w' ? '0-1' : '1-0', 'abandono'); } }, icon('flag'), 'Rendirse'),
       );
     }
   }
@@ -144,8 +209,7 @@ function gameScreen(root, g) {
   }
 
   function applyClock(color) {
-    if (!g.clocks) return;
-    g.clocks[color] += g.inc;
+    if (g.clocks) g.clocks[color] += g.inc;
   }
 
   async function userMove(from, to, promotion) {
@@ -164,7 +228,12 @@ function gameScreen(root, g) {
     token = playEngine().token();
     const myToken = token;
     const fen = chess.fen();
+    const t0 = Date.now();
+    let wait = botDelay(chess);
+    if (g.clocks) wait = Math.min(wait, g.clocks[chess.turn()] * 0.05);
     const uci = await botMove(playEngine(), fen, g.level, myToken);
+    const rest = wait - (Date.now() - t0);
+    if (rest > 0) await new Promise((r) => setTimeout(r, rest));
     if (destroyed || myToken.cancelled || g.result || chess.fen() !== fen) return;
     const m = tryMove(chess, uci);
     if (!m) return;
@@ -207,6 +276,7 @@ function gameScreen(root, g) {
     const userWon = (result === '1-0' && g.userColor === 'w') || (result === '0-1' && g.userColor === 'b');
     const draw = result === '1/2-1/2';
     status.replaceChildren(h('div', { class: 'result ' + (userWon ? 'win' : draw ? 'draw' : 'loss') },
+      icon(userWon ? 'trophy' : draw ? 'equal' : 'flag'),
       h('strong', {}, userWon ? '¡Has ganado!' : draw ? 'Tablas' : 'Has perdido'), ` · ${result} por ${termination}`));
     playSound(userWon ? 'good' : 'end');
     const white = g.userColor === 'w' ? 'Tú' : botName;
@@ -216,7 +286,7 @@ function gameScreen(root, g) {
     chess.setHeader('White', white);
     chess.setHeader('Black', black);
     chess.setHeader('Result', result);
-    if (g.time !== 'sin') chess.setHeader('TimeControl', g.time);
+    if (g.tc) chess.setHeader('TimeControl', `${g.tc[0] * 60}+${g.tc[1]}`);
     await saveGame({
       id: g.id, date: g.startedAt, white, black, userColor: g.userColor, result, termination,
       moves: g.moves, pgn: chess.pgn(), level: g.level, time: g.time, undos: g.undos, analysis: null,
@@ -226,10 +296,7 @@ function gameScreen(root, g) {
   }
 
   function rematch() {
-    const ng = {
-      id: uid(), level: g.level, userColor: g.userColor === 'w' ? 'b' : 'w', time: g.time, moves: [], startedAt: Date.now(), undos: 0,
-      clocks: TIMES[g.time] ? { w: TIMES[g.time][0] * 60000, b: TIMES[g.time][0] * 60000 } : null, inc: g.inc,
-    };
+    const ng = newGame({ level: g.level, userColor: g.userColor === 'w' ? 'b' : 'w', time: g.time, tc: g.tc });
     store.set('current', ng).then(() => gameScreen(root, ng));
   }
 
@@ -250,9 +317,7 @@ function gameScreen(root, g) {
   }
 
   refresh(false);
-  if (!g.result) {
-    if (!checkEnd() && chess.turn() !== g.userColor) botTurn();
-  } else finish(g.result, g.termination);
+  if (!checkEnd() && chess.turn() !== g.userColor) botTurn();
 
   return () => {
     destroyed = true;

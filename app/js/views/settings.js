@@ -1,18 +1,32 @@
 // Ajustes, copia de seguridad y créditos.
 import { h, download } from '../util.js';
 import { settings, exportAll, importAll, store } from '../store.js';
+import { icon } from '../icons.js';
+import { analysisEngine, resetAnalysisEngine, canThread, cores } from '../engine.js';
+import { delayControl } from './play.js';
 
 export function viewSettings(root) {
-  const sel = (key, opts) => h('select', { onchange: (e) => settings.set(key, e.target.value) },
-    ...Object.entries(opts).map(([v, l]) => h('option', { value: v, selected: String(settings.get(key) ?? localStorage.getItem('chesse:' + key)) === v }, l)));
+  const sel = (key, opts, onchange) => h('select', { onchange: (e) => { settings.set(key, e.target.value); onchange?.(); } },
+    ...Object.entries(opts).map(([v, l]) => h('option', { value: v, selected: String(settings.get(key)) === v }, l)));
   const notation = localStorage.getItem('chesse:notation') || 'es';
   const msg = h('div', { class: 'muted' });
+  const engineInfo = h('div', { class: 'muted small' }, 'Comprobando…');
+  const showEngine = async () => {
+    engineInfo.textContent = 'Comprobando…';
+    const e = await analysisEngine();
+    engineInfo.textContent = 'En uso: ' + e.label + '.' + (e.kind === 'wasm' && !canThread()
+      ? ' (Un solo hilo: abre la app desde serve.py, o recarga una vez si está instalada, para usar varios.)' : '');
+  };
+  showEngine();
 
   root.replaceChildren(
     h('div', { class: 'card settings' },
       h('h2', {}, 'Ajustes'),
-      row('Profundidad del análisis', sel('depth', { 10: '10 · rápido', 12: '12', 14: '14 · recomendado', 16: '16', 18: '18 · lento y preciso' }),
-        'En el móvil, 12 o 14 analiza una partida en uno o dos minutos.'),
+      row('Motor de análisis', sel('engine', { auto: 'Automático', wasm: 'Siempre el del navegador' }, async () => { await resetAnalysisEngine(); showEngine(); }),
+        engineInfo),
+      row('Profundidad del análisis', sel('depth', { 10: '10 · rápido', 12: '12', 14: '14 · recomendado', 16: '16', 18: '18', 20: '20 · motor nativo', 22: '22 · muy lento' }),
+        `Con varios hilos (tienes ${cores()} núcleos) o el motor nativo puedes subirla a 16-20.`),
+      h('div', { class: 'srow col' }, h('div', {}, 'Velocidad de respuesta del bot'), delayControl()),
       row('Notación', h('select', { onchange: (e) => localStorage.setItem('chesse:notation', e.target.value) },
         ...Object.entries({ es: 'Española (C, A, T, D, R)', fig: 'Figurines (♘ ♗ ♖ ♕ ♔)', en: 'Inglesa (N, B, R, Q, K)' }).map(([v, l]) => h('option', { value: v, selected: v === notation }, l)))),
       row('Sonido', sel('sound', { on: 'Activado', off: 'Desactivado' })),
@@ -22,14 +36,14 @@ export function viewSettings(root) {
       h('h3', {}, 'Copia de seguridad'),
       h('p', { class: 'muted' }, 'Todo se guarda solo en este dispositivo. Exporta una copia para pasar tus partidas y tu progreso del ordenador al móvil o al revés.'),
       h('div', { class: 'actions' },
-        h('button', { onclick: async () => download(`chesse-copia-${new Date().toISOString().slice(0, 10)}.json`, await exportAll(), 'application/json') }, '⬇ Exportar'),
-        h('label', { class: 'button' }, '⬆ Importar', h('input', { type: 'file', accept: '.json', hidden: true, onchange: async (e) => {
+        h('button', { onclick: async () => download(`chesse-copia-${new Date().toISOString().slice(0, 10)}.json`, await exportAll(), 'application/json') }, icon('download'), 'Exportar'),
+        h('label', { class: 'button' }, icon('upload'), 'Importar', h('input', { type: 'file', accept: '.json', hidden: true, onchange: async (e) => {
           try { await importAll(await e.target.files[0].text()); msg.textContent = 'Copia importada. Recargando…'; setTimeout(() => location.reload(), 800); }
           catch (err) { msg.textContent = 'Error: ' + err.message; }
         } })),
         h('button', { class: 'danger', onclick: async () => {
           if (confirm('¿Borrar TODAS las partidas y el progreso de puzzles? No se puede deshacer.')) { await store.clear(); msg.textContent = 'Datos borrados.'; }
-        } }, 'Borrar todo')),
+        } }, icon('trash'), 'Borrar todo')),
       msg),
     h('div', { class: 'card small muted' },
       h('h3', {}, 'Créditos y licencias'),
@@ -43,5 +57,5 @@ export function viewSettings(root) {
 }
 
 function row(label, control, help) {
-  return h('div', { class: 'srow' }, h('div', {}, h('div', {}, label), help ? h('div', { class: 'muted small' }, help) : ''), control);
+  return h('div', { class: 'srow' }, h('div', {}, h('div', {}, label), help ? (typeof help === 'string' ? h('div', { class: 'muted small' }, help) : help) : ''), control);
 }

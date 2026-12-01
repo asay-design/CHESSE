@@ -6,6 +6,7 @@ import { analyseGame, replay, CLASSES } from '../analysis.js';
 import { getGame, saveGame, settings } from '../store.js';
 import { addCustomToReview } from '../puzzles.js';
 import { san as fmtSan, line as fmtLine } from '../notation.js';
+import { icon } from '../icons.js';
 
 export async function viewAnalysis(root, id) {
   const game = await getGame(id);
@@ -19,7 +20,7 @@ export async function viewAnalysis(root, id) {
   let explore = null;
   let token = null;
   let liveToken = null;
-  const engine = analysisEngine();
+  const engine = await analysisEngine();
   const user = game.userColor;
 
   const evalBar = h('div', { class: 'evalbar' }, h('div', { class: 'fill' }), h('span', { class: 'evtxt' }));
@@ -43,12 +44,12 @@ export async function viewAnalysis(root, id) {
     h('div', { class: 'side-col' }, header, coach, graph, movesEl, extra, report)));
 
   nav.append(
-    h('button', { onclick: () => go(0), title: 'Inicio' }, '⏮'),
-    h('button', { onclick: () => go(idx - 1), title: 'Anterior' }, '◀'),
-    h('button', { onclick: () => go(idx + 1), title: 'Siguiente' }, '▶'),
-    h('button', { onclick: () => go(fens.length - 1), title: 'Final' }, '⏭'),
-    h('button', { onclick: () => board.flip(), title: 'Girar' }, '⇅'),
-    h('button', { onclick: () => { showBest = !showBest; render(); }, title: 'Mostrar mejor jugada' }, '➚'),
+    h('button', { onclick: () => go(0), title: 'Inicio' }, icon('first')),
+    h('button', { onclick: () => go(idx - 1), title: 'Anterior' }, icon('prev')),
+    h('button', { onclick: () => go(idx + 1), title: 'Siguiente' }, icon('next')),
+    h('button', { onclick: () => go(fens.length - 1), title: 'Final' }, icon('last')),
+    h('button', { onclick: () => board.flip(), title: 'Girar' }, icon('flip')),
+    h('button', { class: 'toggle-best', onclick: (e) => { showBest = !showBest; e.currentTarget.classList.toggle('on', showBest); render(); }, title: 'Mostrar mejor jugada' }, icon('arrow')),
   );
 
   const onKey = (e) => {
@@ -113,7 +114,8 @@ export async function viewAnalysis(root, id) {
 
   function badge(cls) {
     if (!cls) return '';
-    return h('span', { class: 'badge c-' + cls, title: CLASSES[cls].label }, CLASSES[cls].sym);
+    const c = CLASSES[cls];
+    return h('span', { class: 'badge c-' + cls, title: c.label }, c.icon ? icon(c.icon) : c.sym);
   }
 
   function renderHeader() {
@@ -137,8 +139,8 @@ export async function viewAnalysis(root, id) {
       h('div', {}, h('div', { class: 'muted' }, { apertura: 'Apertura', medio: 'Medio juego', final: 'Final' }[p]), h('strong', {}, ph[p] != null ? ph[p] + '%' : '–'))));
     const tips = A.tips[side] || [];
     report.replaceChildren(
-      tips.length ? h('div', { class: 'tips' }, h('div', { class: 'coach-title' }, '🎓 Qué practicar'),
-        ...tips.map((t) => h('div', { class: 'tip' }, t.text, ' ', h('a', { href: `#/puzzles/play?mode=theme&theme=${t.theme}` }, `→ Puzzles de ${t.themeName}`)))) : h('div', { class: 'coach-title' }, '🎓 Sin errores destacables. ¡Buena partida!'),
+      tips.length ? h('div', { class: 'tips' }, h('div', { class: 'coach-title' }, icon('target'), 'Qué practicar'),
+        ...tips.map((t) => h('div', { class: 'tip' }, t.text, ' ', h('a', { href: `#/puzzles/play?mode=theme&theme=${t.theme}` }, icon('puzzle'), `Puzzles de ${t.themeName}`)))) : h('div', { class: 'coach-title' }, icon('trophy'), 'Sin errores destacables. ¡Buena partida!'),
       h('details', {}, h('summary', {}, 'Precisión por fases y tipos de jugada' + (user ? ' (tuyas)' : '')), phases, table),
     );
     header.replaceChildren(title,
@@ -154,7 +156,7 @@ export async function viewAnalysis(root, id) {
     if (mode === 'explore') return;
     if (!A) { coach.replaceChildren(); return; }
     if (idx === 0) {
-      coach.replaceChildren(h('div', { class: 'coach-title' }, '🎓 Profesor'), h('p', {}, 'Recorre la partida con ◀ ▶ (o las flechas del teclado). Te explicaré cada jugada.'));
+      coach.replaceChildren(h('div', { class: 'coach-title' }, icon('cap'), 'Profesor'), h('p', {}, 'Recorre la partida con las flechas (también las del teclado). Te explicaré cada jugada.'));
       return;
     }
     const info = A.moves[idx - 1];
@@ -223,11 +225,11 @@ export async function viewAnalysis(root, id) {
     const btns = [];
     const info = A?.moves[idx - 1];
     if (mode === 'main' && info && ['imprecision', 'error', 'grave'].includes(info.cls) && (!user || info.color === user)) {
-      btns.push(h('button', { class: 'primary', onclick: () => startRetry(idx - 1) }, '🔁 Reintentar esta jugada'));
+      btns.push(h('button', { class: 'primary', onclick: () => startRetry(idx - 1) }, icon('repeat'), 'Reintentar esta jugada'));
     }
-    if (mode !== 'main') btns.push(h('button', { onclick: () => { stopModes(); render(); } }, '↩ Volver a la partida'));
-    if (A) btns.push(h('button', { onclick: () => reanalyse() }, '♻ Reanalizar'));
-    btns.push(h('button', { onclick: () => { navigator.clipboard?.writeText(game.pgn); playSound('good'); } }, '📋 Copiar PGN'));
+    if (mode !== 'main') btns.push(h('button', { onclick: () => { stopModes(); render(); } }, icon('back'), 'Volver a la partida'));
+    if (A) btns.push(h('button', { onclick: () => reanalyse() }, icon('refresh'), 'Reanalizar'));
+    btns.push(h('button', { onclick: () => { navigator.clipboard?.writeText(game.pgn); playSound('good'); } }, icon('copy'), 'Copiar PGN'));
     extra.replaceChildren(...btns);
   }
 
@@ -241,7 +243,7 @@ export async function viewAnalysis(root, id) {
     board.setArrows([]);
     board.setMarks({});
     setEvalBar(A.evals[i]);
-    coach.replaceChildren(h('div', { class: 'coach-title' }, '🔁 Reintentar'),
+    coach.replaceChildren(h('div', { class: 'coach-title' }, icon('repeat'), 'Reintentar'),
       h('p', {}, `En la partida se jugó ${fmtSan(moves[i].san)}. Busca una jugada mejor.`));
     renderMoves(); renderExtra();
   }
@@ -326,7 +328,7 @@ export async function viewAnalysis(root, id) {
       setEvalBar(ev);
       const best = l?.pv?.[0];
       board.setArrows(best ? [{ from: best.slice(0, 2), to: best.slice(2, 4), color: 'var(--arrow)' }] : []);
-      coach.replaceChildren(h('div', { class: 'coach-title' }, '🧪 Explorando una variante'),
+      coach.replaceChildren(h('div', { class: 'coach-title' }, icon('flask'), 'Explorando una variante'),
         h('p', {}, fmtLine(startFen, explore.sans)),
         l ? h('p', { class: 'muted' }, `${formatEval(ev)} · prof. ${l.depth} · ${fmtLine(fen, uciLineToSan(fen, l.pv, 6))}`) : h('p', { class: 'muted' }, 'Calculando…'));
     };

@@ -33,7 +33,6 @@ export async function botMove(engine, fen, levelIndex, token) {
       const safe = legal.filter((m) => m.piece !== 'q');
       const pool = safe.length ? safe : legal;
       const m = pool[Math.floor(Math.random() * pool.length)];
-      await sleep(350);
       return m.from + m.to + (m.promotion || '');
     }
     const res = await engine.analyse(fen, { depth: L.depth, multipv: L.multipv, token });
@@ -44,7 +43,7 @@ export async function botMove(engine, fen, levelIndex, token) {
     let r = Math.random() * total;
     for (let i = 0; i < res.lines.length; i++) {
       r -= weights[i];
-      if (r <= 0) { await sleep(250); return res.lines[i].pv[0]; }
+      if (r <= 0) return res.lines[i].pv[0];
     }
     return res.lines[0].pv[0];
   }
@@ -56,4 +55,3 @@ export async function botMove(engine, fen, levelIndex, token) {
   return res?.bestmove || null;
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

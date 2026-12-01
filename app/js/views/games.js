@@ -1,6 +1,7 @@
 // Lista de partidas guardadas + importar PGN.
 import { Chess, h, uid, fmtDate, download, tryMove } from '../util.js';
 import { listGames, deleteGame, saveGame } from '../store.js';
+import { icon } from '../icons.js';
 
 export async function viewGames(root) {
   const games = await listGames();
@@ -16,8 +17,8 @@ export async function viewGames(root) {
         h('div', {}, h('strong', {}, `${g.white} – ${g.black}`), ' ', h('span', { class: 'res' }, g.result)),
         h('div', { class: 'muted small' }, `${fmtDate(g.date)} · ${Math.ceil(g.moves.length / 2)} jugadas${g.termination ? ' · ' + g.termination : ''}${acc ? ' · precisión ' + acc : ''}${g.analysis?.opening ? ' · ' + g.analysis.opening.name : ''}`)),
       h('a', { class: 'button primary', href: '#/analysis/' + g.id }, g.analysis ? 'Ver análisis' : 'Analizar'),
-      h('button', { title: 'Descargar PGN', onclick: () => download(`chesse-${g.id}.pgn`, g.pgn) }, '⬇'),
-      h('button', { title: 'Borrar', class: 'danger', onclick: async () => { if (confirm('¿Borrar esta partida?')) { await deleteGame(g.id); viewGames(root); } } }, '🗑'),
+      h('button', { title: 'Descargar PGN', onclick: () => download(`chesse-${g.id}.pgn`, g.pgn) }, icon('download')),
+      h('button', { title: 'Borrar', class: 'danger', onclick: async () => { if (confirm('¿Borrar esta partida?')) { await deleteGame(g.id); viewGames(root); } } }, icon('trash')),
     ));
   }
 

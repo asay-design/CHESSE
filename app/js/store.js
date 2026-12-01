@@ -75,7 +75,10 @@ export async function importAll(text) {
 }
 
 // ---------- ajustes ----------
-const DEFAULTS = { depth: 14, sound: 'on', coords: 'on', botLevel: 5, botColor: 'w', time: '10+0', puzzleDifficulty: 0 };
+const DEFAULTS = {
+  depth: 14, sound: 'on', coords: 'on', botLevel: 5, botColor: 'w', time: 'inf', puzzleDifficulty: 0,
+  botDelayMode: 'human', botDelay: 1.5, customMin: 10, customInc: 5, engine: 'auto',
+};
 export const settings = {
   get(k) {
     const v = localStorage.getItem('chesse:' + k);

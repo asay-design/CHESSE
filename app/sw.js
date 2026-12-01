@@ -1,15 +1,16 @@
 // Service worker: permite usar CHESSE sin conexión.
 // Código (html/js/css): primero red y, si falla, caché (así ves los cambios al instante).
 // Datos pesados (motor, puzzles, piezas): primero caché.
-const VERSION = 'chesse-v1';
+const VERSION = 'chesse-v2';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/util.js', 'js/board.js', 'js/engine.js', 'js/bot.js', 'js/store.js', 'js/analysis.js',
   'js/teacher.js', 'js/puzzles.js', 'js/glicko2.js', 'js/openings.js', 'js/themes.js', 'js/notation.js',
-  'js/views/play.js', 'js/views/analysis.js', 'js/views/puzzles.js', 'js/views/games.js', 'js/views/settings.js',
+  'js/icons.js', 'js/views/play.js', 'js/views/analysis.js', 'js/views/puzzles.js', 'js/views/games.js', 'js/views/settings.js',
   'vendor/chessjs/chess.js', 'vendor/stockfish/stockfish-19-lite-single.js', 'vendor/stockfish/stockfish-19-lite-single.wasm',
+  'vendor/stockfish/stockfish-19-lite.js', 'vendor/stockfish/stockfish-19-lite.wasm',
   'data/puzzles.txt', 'data/openings.json',
-  'assets/icon.svg', 'assets/icon-192.png', 'assets/icon-512.png',
+  'assets/icon.svg', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable.png',
   ...['K', 'Q', 'R', 'B', 'N', 'P'].flatMap((p) => [`assets/pieces/w${p}.svg`, `assets/pieces/b${p}.svg`]),
 ];
 const HEAVY = /\.(wasm|txt|json|svg|png)$|stockfish/;
@@ -27,12 +28,25 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   const url = new URL(req.url);
+  if (url.pathname.startsWith('/api/')) return; // motor nativo de serve.py
   if (HEAVY.test(url.pathname) && !url.pathname.endsWith('manifest.webmanifest')) {
-    e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetchAndCache(req)));
+    e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetchAndCache(req)).then(isolate));
   } else {
-    e.respondWith(fetchAndCache(req).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('index.html'))));
+    e.respondWith(fetchAndCache(req).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('index.html'))).then(isolate));
   }
 });
+
+// Añade COOP/COEP a todas las respuestas: así la página queda "aislada" aunque
+// el servidor (p. ej. GitHub Pages) no envíe esas cabeceras, y Stockfish puede
+// usar varios hilos (SharedArrayBuffer).
+function isolate(res) {
+  if (!res || res.status === 0 || res.type === 'opaque') return res;
+  const headers = new Headers(res.headers);
+  headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
+  headers.set('Cross-Origin-Resource-Policy', 'same-origin');
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
 
 async function fetchAndCache(req) {
   const res = await fetch(req);
