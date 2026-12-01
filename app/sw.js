@@ -1,12 +1,13 @@
 // Service worker: permite usar CHESSE sin conexión.
 // Código (html/js/css): primero red y, si falla, caché (así ves los cambios al instante).
 // Datos pesados (motor, puzzles, piezas): primero caché.
-const VERSION = 'chesse-v2';
+const VERSION = 'chesse-v3';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/util.js', 'js/board.js', 'js/engine.js', 'js/bot.js', 'js/store.js', 'js/analysis.js',
   'js/teacher.js', 'js/puzzles.js', 'js/glicko2.js', 'js/openings.js', 'js/themes.js', 'js/notation.js',
-  'js/icons.js', 'js/views/play.js', 'js/views/analysis.js', 'js/views/puzzles.js', 'js/views/games.js', 'js/views/settings.js',
+  'js/icons.js', 'js/learn/progress.js', 'js/learn/player.js', 'js/learn/course.js',
+  'js/learn/content/fundamentos.js', 'js/views/learn.js', 'js/views/play.js', 'js/views/analysis.js', 'js/views/puzzles.js', 'js/views/games.js', 'js/views/settings.js',
   'vendor/chessjs/chess.js', 'vendor/stockfish/stockfish-19-lite-single.js', 'vendor/stockfish/stockfish-19-lite-single.wasm',
   'vendor/stockfish/stockfish-19-lite.js', 'vendor/stockfish/stockfish-19-lite.wasm',
   'data/puzzles.txt', 'data/openings.json',
@@ -16,7 +17,8 @@ const CORE = [
 const HEAVY = /\.(wasm|txt|json|svg|png)$|stockfish/;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
+  // cache: 'reload' evita copias viejas de la caché HTTP al actualizar
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

@@ -2,6 +2,7 @@
 
 Ajedrez personal, gratuito y **sin conexión**, para el ordenador y el móvil Android:
 
+- **Aprende desde cero** con una ruta por unidades: lecciones interactivas cortas (explicación, "recoge las estrellas", haz la jugada, preguntas), un **mini-examen** al final de cada lección (de 1 a 3 estrellas; con un 70 % se desbloquea la siguiente), un **examen por unidad**, **repasos espaciados** a los 3, 7 y 30 días y una **prueba de nivel** para saltarte lo que ya sabes.
 - **Juega contra un bot** de 12 niveles (de ~400 a 3000+ Elo), con tiempo infinito o reloj (incluido uno personalizado), velocidad de respuesta ajustable (al instante, fija o "humana" variable), deshacer y guardado automático.
 - **Análisis post-partida** al estilo de chess.com: precisión, gráfica de evaluación, jugadas clasificadas (brillante, mejor, imprecisión, error grave…), momentos clave y botón **Reintentar**.
 - **Profesor local**: explica cada jugada en español ("deja el alfil de c4 sin defensa…", "había mate en 2…", "era un ataque doble…") y te recomienda qué temas practicar. **No usa ninguna IA ni internet**: todo sale de Stockfish y de reglas de ajedrez.
@@ -66,6 +67,15 @@ Cada vez que hagas `git push`, el móvil coge el código nuevo la próxima vez q
 ### Opción C: prueba rápida por Wi-Fi (sin modo offline)
 
 En el ordenador ejecuta `python3 serve.py --lan` y abre en el móvil la dirección que aparece (`http://192.168.x.x:8765`), con los dos en la misma Wi-Fi. Funciona todo, pero no se puede instalar ni usar sin conexión, porque no es una dirección segura.
+
+### Actualizar la app en el móvil
+
+**No hace falta reinstalar ni descargar nada.** Cada vez que se sube una versión nueva (`git push`), GitHub Pages la publica en uno o dos minutos. La próxima vez que abras CHESSE **con conexión**:
+
+1. La app carga ya el código nuevo, y en segundo plano descarga los ficheros que hayan cambiado.
+2. Si notas algo a medias (por ejemplo, falta una pantalla nueva), **ciérrala del todo y ábrela otra vez**.
+
+Tus partidas, tu progreso y tus puzzles **no se borran** al actualizar: están guardados en el móvil, aparte del código. Para comprobar la versión, mira el número al final de **Ajustes**.
 
 ### Pasar el progreso entre ordenador y móvil
 

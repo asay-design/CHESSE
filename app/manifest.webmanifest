@@ -3,7 +3,7 @@
   "short_name": "CHESSE",
   "description": "Juega contra un bot, analiza tus partidas con un profesor local y entrena con puzzles. Sin conexión.",
   "lang": "es",
-  "start_url": "./#/play",
+  "start_url": "./#/learn",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

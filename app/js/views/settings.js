@@ -48,12 +48,22 @@ export function viewSettings(root) {
     h('div', { class: 'card small muted' },
       h('h3', {}, 'Créditos y licencias'),
       h('p', {}, 'CHESSE es software libre (GPLv3). Funciona sin conexión y no envía datos a ningún sitio.'),
+      versionEl(),
       h('ul', {},
         h('li', {}, 'Motor: Stockfish 19 (GPLv3) compilado a WebAssembly por stockfish.js.'),
         h('li', {}, 'Reglas: chess.js (BSD-2).'),
         h('li', {}, 'Puzzles y aperturas: bases abiertas de Lichess (CC0).'),
         h('li', {}, 'Piezas: cburnett (CC BY-SA 3.0), de Lichess.'))),
   );
+}
+
+function versionEl() {
+  const el = h('p', { class: 'small' }, 'Versión: …');
+  (self.caches ? caches.keys() : Promise.resolve([])).then((keys) => {
+    const v = keys.filter((k) => k.startsWith('chesse-')).sort().pop();
+    el.textContent = 'Versión instalada: ' + (v ? v.replace('chesse-', '') : 'sin instalar (sin service worker)');
+  });
+  return el;
 }
 
 function row(label, control, help) {

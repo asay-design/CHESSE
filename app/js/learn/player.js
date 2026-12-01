@@ -1,0 +1,227 @@
+// Reproduce un paso de lección o una pregunta de examen.
+// Tipos de paso:
+//  info   { text, fen?, arrows?, marks?, orientation? }           explicación
+//  stars  { text, fen, stars:[sq], piece? }                         recoge las estrellas
+//  move   { text, fen, moves:[uci...], alts?, hint?, success?, mateOk? }  haz la jugada (línea: tú, rival, tú…)
+//  quiz   { text, fen?, options:[...], answer, explain? }           elección múltiple
+//  square { text, fen, answer:[sq], multi?, explain? }              toca la casilla / pieza
+import { Chess, h, tryMove, playSound, soundForMove } from '../util.js';
+import { Board } from '../board.js';
+import { icon } from '../icons.js';
+
+/** Texto con **negrita** y saltos de línea (contenido propio de la app). */
+export function rich(text) {
+  const esc = String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return esc.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export class StepPlayer {
+  constructor(boardCol, panel) {
+    this.boardCol = boardCol;
+    this.panel = panel;
+    this.wrap = h('div', { class: 'board-wrap' });
+    boardCol.append(this.wrap);
+    this.h = {}; // manejadores del paso actual
+    this.board = new Board(this.wrap, {
+      movable: () => this.h.movable?.() ?? null,
+      canPick: (sq, p) => (this.h.canPick ? this.h.canPick(sq, p) : true),
+      onMove: (f, t, pr) => this.h.onMove?.(f, t, pr),
+      onSquare: (sq) => (this.h.onSquare ? this.h.onSquare(sq) : false),
+    });
+  }
+
+  destroy() { this.h = {}; this.dead = true; }
+
+  _show(fen, step) {
+    this.boardCol.hidden = !fen;
+    if (!fen) return;
+    const turn = fen.split(' ')[1] || 'w';
+    this.board.setOrientation(step.orientation || (step.type === 'move' || step.type === 'stars' ? turn : 'w'));
+    this.board.setPosition(fen);
+    this.board.setArrows((step.arrows || []).map(([from, to, color]) => ({ from, to, color: color || 'var(--good)' })));
+    this.board.setMarks(step.marks || {});
+  }
+
+  /** Muestra el paso y espera. Devuelve { points (0, 0.5 o 1), correct }. */
+  play(step, { graded = false } = {}) {
+    this.h = {};
+    this.panel.replaceChildren();
+    const text = h('div', { class: 'step-text', html: rich(step.text || '') });
+    const body = h('div', { class: 'step-body' });
+    const fb = h('div', { class: 'fb' });
+    const actions = h('div', { class: 'actions' });
+    this.panel.append(text, body, fb, actions);
+    this._show(step.fen, step);
+
+    return new Promise((resolve) => {
+      let tries = 0;
+      const finish = (points) => {
+        this.h = {};
+        actions.replaceChildren(h('button', { class: 'primary', onclick: () => resolve({ points, correct: points > 0 }) }, 'Continuar', icon('next')));
+        actions.querySelector('button').focus();
+      };
+      const good = (msg) => { fb.className = 'fb good'; fb.innerHTML = rich('✔ ' + (msg || '¡Correcto!')); playSound('good'); };
+      const bad = (msg) => { fb.className = 'fb bad'; fb.innerHTML = rich(msg || 'No es eso. Prueba otra vez.'); playSound('bad'); };
+      const maxTries = graded ? 2 : Infinity;
+
+      switch (step.type) {
+        case 'info':
+        default: {
+          actions.append(h('button', { class: 'primary', onclick: () => resolve({ points: 1, correct: true }) }, 'Siguiente', icon('next')));
+          break;
+        }
+
+        case 'stars': {
+          const left = new Set(step.stars);
+          const chess = new Chess(step.fen, { skipValidation: true });
+          const marks = () => Object.fromEntries([...left].map((s) => [s, 'star']));
+          this.board.setMarks(marks());
+          let count = 0;
+          const counter = h('span', { class: 'muted small' });
+          const upd = () => { counter.textContent = `Estrellas: ${step.stars.length - left.size} / ${step.stars.length} · ${count} jugadas`; };
+          upd();
+          body.append(counter);
+          this.h.movable = () => (left.size ? 'w' : null);
+          this.h.canPick = (sq, p) => !step.piece || p.type === step.piece;
+          this.h.onMove = (from, to, promotion) => {
+            const m = tryMove(chess, { from, to, promotion });
+            if (!m) return;
+            count++;
+            left.delete(to);
+            // siempre vuelve a mover el mismo bando
+            const parts = chess.fen().split(' ');
+            parts[1] = 'w'; parts[3] = '-';
+            chess.load(parts.join(' '), { skipValidation: true });
+            this.board.setPosition(chess.fen(), { lastMove: m });
+            this.board.setMarks(marks());
+            soundForMove(m, chess);
+            upd();
+            if (!left.size) { good(step.success || `¡Todas! En ${count} jugadas.`); finish(1); }
+          };
+          if (!graded) actions.append(h('button', { onclick: () => { left.clear(); this.board.setMarks({}); finish(1); } }, icon('skip'), 'Saltar'));
+          break;
+        }
+
+        case 'move': {
+          const chess = new Chess(step.fen, { skipValidation: true });
+          const user = chess.turn();
+          let k = 0;
+          let busy = false;
+          this.h.movable = () => (busy || k >= step.moves.length ? null : user);
+          const reveal = () => {
+            const exp = step.moves[k];
+            this.board.setArrows([{ from: exp.slice(0, 2), to: exp.slice(2, 4), color: 'var(--good)' }]);
+          };
+          this.h.onMove = async (from, to, promotion) => {
+            const test = new Chess(chess.fen(), { skipValidation: true });
+            const m = tryMove(test, { from, to, promotion });
+            if (!m) return;
+            const uci = m.from + m.to + (m.promotion || '');
+            const ok = uci === step.moves[k] || (k === 0 && step.alts?.includes(uci)) || (step.mateOk !== false && test.isCheckmate());
+            if (!ok) {
+              tries++;
+              this.board.setPosition(test.fen(), { lastMove: m });
+              this.board.setMarks({ [m.to]: 'bad' });
+              busy = true;
+              bad(step.hint && tries >= 1 ? 'No es eso. **Pista:** ' + step.hint : undefined);
+              await sleep(800);
+              busy = false;
+              if (this.dead) return;
+              this.board.setPosition(chess.fen());
+              this.board.setMarks(step.marks || {});
+              if (tries >= maxTries) {
+                reveal();
+                fb.className = 'fb bad';
+                fb.innerHTML = rich('La jugada correcta era la de la flecha.' + (step.explain ? ' ' + step.explain : ''));
+                busy = true;
+                finish(0);
+              } else if (!graded && tries >= 2 && !actions.querySelector('.reveal')) {
+                actions.append(h('button', { class: 'reveal', onclick: reveal }, icon('eye'), 'Ver solución'));
+              }
+              return;
+            }
+            tryMove(chess, { from, to, promotion });
+            this.board.setPosition(chess.fen(), { lastMove: m });
+            this.board.setArrows([]);
+            this.board.setMarks({ [m.to]: 'ok' });
+            soundForMove(m, chess);
+            k++;
+            if (k < step.moves.length && !chess.isCheckmate()) {
+              busy = true;
+              await sleep(450);
+              if (this.dead) return;
+              const r = tryMove(chess, step.moves[k]);
+              k++;
+              busy = false;
+              this.board.setPosition(chess.fen(), { lastMove: r, animate: r });
+              this.board.setMarks({});
+              if (r) soundForMove(r, chess);
+              if (k < step.moves.length) { fb.className = 'fb good'; fb.textContent = '✔ ¡Bien! Sigue.'; return; }
+            }
+            k = step.moves.length;
+            good(step.success);
+            finish(tries === 0 ? 1 : 0.5);
+          };
+          break;
+        }
+
+        case 'quiz': {
+          const opts = h('div', { class: 'options' });
+          step.options.forEach((o, i) => {
+            opts.append(h('button', { class: 'opt', onclick: (e) => {
+              if (opts.dataset.done) return;
+              const btn = e.currentTarget;
+              if (i === step.answer) {
+                opts.dataset.done = '1';
+                btn.classList.add('right');
+                good(step.explain);
+                finish(tries === 0 ? 1 : 0.5);
+              } else {
+                tries++;
+                btn.classList.add('wrong');
+                if (graded) {
+                  opts.dataset.done = '1';
+                  opts.children[step.answer].classList.add('right');
+                  bad('No. ' + (step.explain || ''));
+                  finish(0);
+                } else bad(step.hint ? '**Pista:** ' + step.hint : 'No es esa. Prueba otra.');
+              }
+            } }, o));
+          });
+          body.append(opts);
+          break;
+        }
+
+        case 'square': {
+          const need = new Set(step.answer);
+          const found = new Set();
+          const marks = {};
+          this.h.onSquare = (sq) => {
+            if (!need.size) return true;
+            if (need.has(sq)) {
+              if (step.any) need.clear(); else need.delete(sq);
+              found.add(sq); marks[sq] = 'ok';
+              this.board.setMarks({ ...(step.marks || {}), ...marks });
+              if (!need.size) { good(step.explain); finish(tries === 0 ? 1 : 0.5); }
+              else { fb.className = 'fb good'; fb.textContent = `✔ ¡Bien! Quedan ${need.size}.`; playSound('move'); }
+            } else if (!found.has(sq)) {
+              tries++;
+              this.board.setMarks({ ...(step.marks || {}), ...marks, [sq]: 'bad' });
+              if (tries >= maxTries) {
+                for (const s of need) marks[s] = 'pick';
+                need.clear();
+                this.board.setMarks({ ...(step.marks || {}), ...marks });
+                bad('Las casillas correctas están marcadas. ' + (step.explain || ''));
+                finish(0);
+              } else bad(step.hint ? 'No. **Pista:** ' + step.hint : undefined);
+            }
+            return true;
+          };
+          break;
+        }
+      }
+    });
+  }
+}

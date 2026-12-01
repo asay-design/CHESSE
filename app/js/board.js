@@ -32,7 +32,7 @@ export class Board {
   }
 
   setPosition(fen, { lastMove = null, animate = null } = {}) {
-    this.chess.load(fen);
+    this.chess.load(fen, { skipValidation: true });
     this.lastMove = lastMove;
     this.selected = null;
     this.render();
@@ -151,6 +151,7 @@ export class Board {
     const mv = this.opts.movable ? this.opts.movable() : 'both';
     if (!mv) return false;
     if (p.color !== this.chess.turn()) return false;
+    if (this.opts.canPick && !this.opts.canPick(sq, p)) return false;
     return mv === 'both' || mv === p.color;
   }
 
@@ -166,6 +167,8 @@ export class Board {
     if (e.button !== undefined && e.button !== 0) return;
     const sq = this._squareFromPoint(e.clientX, e.clientY);
     if (!sq) return;
+    // modo "toca una casilla" (preguntas de lecciones)
+    if (this.opts.onSquare && this.opts.onSquare(sq)) { e.preventDefault(); return; }
     // clic en destino con pieza seleccionada
     if (this.selected && this.selected !== sq && !this._canMove(sq)) {
       this._tryMove(this.selected, sq);
