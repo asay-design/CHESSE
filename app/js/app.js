@@ -1,0 +1,51 @@
+// Enrutado por hash y arranque.
+import { $, $$ } from './util.js';
+import { viewPlay } from './views/play.js';
+import { viewAnalysis } from './views/analysis.js';
+import { viewPuzzlesHome, viewPuzzlePlay } from './views/puzzles.js';
+import { viewGames } from './views/games.js';
+import { viewSettings } from './views/settings.js';
+import { reviewCount } from './puzzles.js';
+
+const main = $('#view');
+let cleanup = null;
+
+async function route() {
+  if (typeof cleanup === 'function') { try { cleanup(); } catch (e) { console.error(e); } }
+  cleanup = null;
+  const hash = location.hash.slice(1) || '/play';
+  const [path, query] = hash.split('?');
+  const params = new URLSearchParams(query || '');
+  const seg = path.split('/').filter(Boolean);
+  $$('nav a').forEach((a) => a.classList.toggle('on', a.dataset.sec === seg[0] || (seg[0] === 'analysis' && a.dataset.sec === 'games')));
+  main.replaceChildren();
+  window.scrollTo(0, 0);
+  try {
+    switch (seg[0]) {
+      case 'play': cleanup = await viewPlay(main); break;
+      case 'analysis': cleanup = await viewAnalysis(main, seg[1]); break;
+      case 'puzzles': cleanup = seg[1] === 'play' ? await viewPuzzlePlay(main, params) : await viewPuzzlesHome(main); break;
+      case 'games': cleanup = await viewGames(main); break;
+      case 'settings': cleanup = viewSettings(main); break;
+      default: location.hash = '#/play';
+    }
+  } catch (e) {
+    console.error(e);
+    main.textContent = 'Error: ' + e.message;
+  }
+  updateBadge();
+}
+
+async function updateBadge() {
+  const { due } = await reviewCount();
+  const b = $('#review-badge');
+  b.textContent = due || '';
+  b.hidden = !due;
+}
+
+window.addEventListener('hashchange', route);
+route();
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
+}

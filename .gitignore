@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.zst
+*.csv
+.DS_Store
+.claude/settings.local.json
