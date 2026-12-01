@@ -20,7 +20,7 @@ export async function viewCoords(root) {
   const big = h('div', { class: 'coord-target' }, '–');
   const info = h('div', { class: 'muted' });
   const actions = h('div', { class: 'actions' });
-  const board = new Board(wrap, { coords: false, movable: () => null, onSquare: (sq) => { tap(sq); return true; } });
+  const board = new Board(wrap, { coords: false, annotate: false, movable: () => null, onSquare: (sq) => { tap(sq); return true; } });
   board.setPosition('8/8/8/8/8/8/8/8 w - - 0 1');
 
   root.replaceChildren(h('div', { class: 'layout' },

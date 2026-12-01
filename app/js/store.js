@@ -78,7 +78,7 @@ export async function importAll(text) {
 const DEFAULTS = {
   depth: 14, sound: 'on', coords: 'on', botLevel: 5, botColor: 'w', time: 'inf', puzzleDifficulty: 0,
   botDelayMode: 'human', botDelay: 1.5, customMin: 10, customInc: 5, engine: 'auto',
-  playMode: 'ladder', coach: 'on', ladderBot: 'pip',
+  playMode: 'ladder', coach: 'on', ladderBot: 'pip', premove: 'on',
 };
 export const settings = {
   get(k) {

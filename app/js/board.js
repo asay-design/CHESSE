@@ -1,8 +1,24 @@
 // Tablero interactivo: clic o arrastre, puntos de jugadas legales, flechas,
 // resaltado de última jugada y jaque, elección de promoción y animación.
+// Anotaciones al estilo chess.com: clic derecho en una casilla la resalta y
+// arrastrar con clic derecho dibuja una flecha (Mayús = verde, Ctrl = azul,
+// Alt = amarillo). Clic izquierdo borra los dibujos. En móvil, botón de
+// "modo dibujo". Premove: mover tus piezas mientras piensa el rival.
 import { Chess, h } from './util.js';
+import { svgIcon } from './icons.js';
 
 const FILES = 'abcdefgh';
+
+export const ANNOT_COLORS = {
+  red: 'rgba(226, 112, 106, 0.85)',
+  orange: 'rgba(231, 168, 62, 0.9)',
+  green: 'rgba(140, 192, 122, 0.9)',
+  blue: 'rgba(127, 169, 214, 0.9)',
+  yellow: 'rgba(242, 220, 143, 0.95)',
+};
+const DRAW_CYCLE = ['default', 'green', 'blue', 'yellow'];
+
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
 
 export class Board {
   /**
@@ -10,15 +26,25 @@ export class Board {
    *  orientation: 'w' | 'b'
    *  movable(): color que puede mover ('w' | 'b' | 'both' | null)
    *  onMove(from, to, promotion): llamado con una jugada legal
+   *  premovable(): color que puede hacer premove ahora (o null)
+   *  onPremove(from, to, promotion) / onPremoveCancel()
+   *  annotate: false para desactivar flechas y resaltados del usuario
    */
   constructor(container, opts = {}) {
     this.opts = opts;
     this.orientation = opts.orientation || 'w';
     this.chess = new Chess();
     this.selected = null;
+    this.selPremove = false;
+    this.premove = null;
     this.lastMove = null;
     this.arrows = [];
     this.marks = {};
+    this.userArrows = [];
+    this.userMarks = {};
+    this.preview = null;
+    this.drawMode = false;
+    this.drawColor = 'default';
     this.el = h('div', { class: 'board' });
     this.squaresEl = h('div', { class: 'squares' });
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -26,15 +52,20 @@ export class Board {
     this.svg.classList.add('arrows');
     this.el.append(this.squaresEl, this.svg);
     container.append(this.el);
+    if (opts.annotate !== false) container.append(this._tools());
     this.el.addEventListener('pointerdown', (e) => this._down(e));
     this.el.addEventListener('contextmenu', (e) => e.preventDefault());
     this.render();
   }
 
   setPosition(fen, { lastMove = null, animate = null } = {}) {
+    const before = this.chess.fen().split(' ')[0];
     this.chess.load(fen, { skipValidation: true });
+    // si cambian las piezas (una jugada, otro ejercicio…), se borran los dibujos
+    if (fen.split(' ')[0] !== before) { this.userArrows = []; this.userMarks = {}; }
     this.lastMove = lastMove;
     this.selected = null;
+    this.selPremove = false;
     this.render();
     if (animate) this._animate(animate.from, animate.to);
   }
@@ -48,6 +79,9 @@ export class Board {
   setArrows(arrows) { this.arrows = arrows || []; this._drawArrows(); }
   /** marks: {e4: 'good' | 'bad' | 'hint'} */
   setMarks(marks) { this.marks = marks || {}; this.render(); }
+  /** Premove pendiente {from, to} o null. */
+  setPremove(pm) { this.premove = pm; this.render(); }
+  clearDrawings() { this.userArrows = []; this.userMarks = {}; this.render(); }
 
   _sqAt(row, col) {
     const f = this.orientation === 'w' ? col : 7 - col;
@@ -63,7 +97,8 @@ export class Board {
 
   render() {
     const frag = document.createDocumentFragment();
-    const dests = this.selected ? this.chess.moves({ square: this.selected, verbose: true }).map((m) => m.to) : [];
+    let dests = [];
+    if (this.selected) dests = this.selPremove ? premoveDests(this.chess, this.selected) : this.chess.moves({ square: this.selected, verbose: true }).map((m) => m.to);
     const checkSq = this.chess.inCheck() ? this._kingSquare(this.chess.turn()) : null;
     const showCoords = this.opts.coords !== false && localStorage.getItem('chesse:coords') !== 'off';
     for (let row = 0; row < 8; row++) {
@@ -72,13 +107,15 @@ export class Board {
         const light = (FILES.indexOf(sq[0]) + +sq[1]) % 2 === 1;
         const cls = ['sq', light ? 'light' : 'dark'];
         if (this.lastMove && (this.lastMove.from === sq || this.lastMove.to === sq)) cls.push('last');
-        if (this.selected === sq) cls.push('sel');
+        if (this.premove && (this.premove.from === sq || this.premove.to === sq)) cls.push('pre');
+        if (this.selected === sq) cls.push(this.selPremove ? 'sel pre-sel' : 'sel');
         if (checkSq === sq) cls.push('check');
         if (this.marks[sq]) cls.push('mark-' + this.marks[sq]);
+        if (this.userMarks[sq]) cls.push('umark', 'umark-' + this.userMarks[sq]);
         const d = h('div', { class: cls.join(' '), 'data-sq': sq });
         const p = this.chess.get(sq);
         if (p) d.append(h('img', { class: 'piece', src: `assets/pieces/${p.color}${p.type.toUpperCase()}.svg`, draggable: 'false', alt: '' }));
-        if (dests.includes(sq)) d.append(h('span', { class: p ? 'dest capture' : 'dest' }));
+        if (dests.includes(sq)) d.append(h('span', { class: (p && !this.selPremove ? 'dest capture' : 'dest') + (this.selPremove ? ' pre-dest' : '') }));
         if (showCoords) {
           if (col === 0) d.append(h('span', { class: 'coord rank' }, sq[1]));
           if (row === 7) d.append(h('span', { class: 'coord file' }, sq[0]));
@@ -100,7 +137,9 @@ export class Board {
     this.svg.replaceChildren();
     const defs = document.createElementNS(ns, 'defs');
     this.svg.append(defs);
-    this.arrows.forEach((a, i) => {
+    const user = this.userArrows.map((a) => ({ ...a, color: ANNOT_COLORS[a.color] || a.color, opacity: 1, user: true }));
+    const all = [...this.arrows, ...user, ...(this.preview ? [{ ...this.preview, color: ANNOT_COLORS[this.preview.color], opacity: 0.6, user: true }] : [])];
+    all.forEach((a, i) => {
       const color = a.color || 'var(--arrow)';
       const id = 'ah' + i + Math.random().toString(36).slice(2, 6);
       const marker = document.createElementNS(ns, 'marker');
@@ -110,26 +149,32 @@ export class Board {
       marker.setAttribute('markerHeight', '4');
       marker.setAttribute('refX', '2.05');
       marker.setAttribute('refY', '2');
-      const path = document.createElementNS(ns, 'path');
-      path.setAttribute('d', 'M0,0 V4 L3,2 Z');
-      path.setAttribute('fill', color);
-      marker.append(path);
+      const head = document.createElementNS(ns, 'path');
+      head.setAttribute('d', 'M0,0 V4 L3,2 Z');
+      head.setAttribute('fill', color);
+      marker.append(head);
       defs.append(marker);
-      const [x1, y1] = this._xy(a.from);
-      const [x2, y2] = this._xy(a.to);
+      const [x1, y1] = this._xy(a.from).map((v) => v + 0.5);
+      const [x2, y2] = this._xy(a.to).map((v) => v + 0.5);
       const dx = x2 - x1, dy = y2 - y1;
-      const len = Math.hypot(dx, dy);
-      const line = document.createElementNS(ns, 'line');
-      line.setAttribute('x1', x1 + 0.5);
-      line.setAttribute('y1', y1 + 0.5);
-      line.setAttribute('x2', x2 + 0.5 - (dx / len) * 0.35);
-      line.setAttribute('y2', y2 + 0.5 - (dy / len) * 0.35);
-      line.setAttribute('stroke', color);
-      line.setAttribute('stroke-width', '0.17');
-      line.setAttribute('stroke-linecap', 'round');
-      line.setAttribute('marker-end', `url(#${id})`);
-      line.setAttribute('opacity', a.opacity ?? 0.85);
-      this.svg.append(line);
+      // salto de caballo: flecha en L (primero el tramo largo), como en chess.com
+      const knight = (Math.abs(dx) === 1 && Math.abs(dy) === 2) || (Math.abs(dx) === 2 && Math.abs(dy) === 1);
+      const pts = [[x1, y1]];
+      if (knight) pts.push(Math.abs(dx) > Math.abs(dy) ? [x2, y1] : [x1, y2]);
+      const [px, py] = pts.at(-1);
+      const lx = x2 - px, ly = y2 - py;
+      const len = Math.hypot(lx, ly);
+      pts.push([x2 - (lx / len) * 0.35, y2 - (ly / len) * 0.35]);
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', 'M' + pts.map((p) => p.map((v) => v.toFixed(3)).join(',')).join(' L'));
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', color);
+      path.setAttribute('stroke-width', a.user ? '0.2' : '0.17');
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      path.setAttribute('marker-end', `url(#${id})`);
+      path.setAttribute('opacity', a.opacity ?? 0.85);
+      this.svg.append(path);
     });
   }
 
@@ -155,6 +200,12 @@ export class Board {
     return mv === 'both' || mv === p.color;
   }
 
+  _canPremove(sq) {
+    const p = this.chess.get(sq);
+    const c = this.opts.premovable?.();
+    return !!(p && c && p.color === c);
+  }
+
   _squareFromPoint(x, y) {
     const r = this.el.getBoundingClientRect();
     const col = Math.floor(((x - r.left) / r.width) * 8);
@@ -163,21 +214,98 @@ export class Board {
     return this._sqAt(row, col);
   }
 
+  // ---------------- anotaciones
+  _annotColor(e, kind) {
+    let c = this.drawMode && !e.shiftKey && !e.altKey && !e.ctrlKey ? this.drawColor : 'default';
+    if (e.shiftKey) c = 'green';
+    else if (e.altKey) c = 'yellow';
+    else if (e.ctrlKey || e.metaKey) c = isMac && e.button === 0 ? 'default' : 'blue';
+    if (c === 'default') c = kind === 'arrow' ? 'orange' : 'red';
+    return c;
+  }
+
+  _annotate(e, sq) {
+    e.preventDefault();
+    if (this.premove) { this.premove = null; this.opts.onPremoveCancel?.(); }
+    this.selected = null;
+    const start = sq;
+    let last = sq;
+    const move = (ev) => {
+      const s = this._squareFromPoint(ev.clientX, ev.clientY);
+      if (!s || s === last) return;
+      last = s;
+      this.preview = s !== start ? { from: start, to: s, color: this._annotColor(e, 'arrow') } : null;
+      this._drawArrows();
+    };
+    const up = (ev) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      this.preview = null;
+      const end = this._squareFromPoint(ev.clientX, ev.clientY) || last;
+      if (end === start) {
+        const color = this._annotColor(e, 'mark');
+        if (this.userMarks[start] === color) delete this.userMarks[start];
+        else this.userMarks[start] = color;
+      } else {
+        const color = this._annotColor(e, 'arrow');
+        const i = this.userArrows.findIndex((a) => a.from === start && a.to === end);
+        if (i >= 0 && this.userArrows[i].color === color) this.userArrows.splice(i, 1);
+        else if (i >= 0) this.userArrows[i].color = color;
+        else this.userArrows.push({ from: start, to: end, color });
+      }
+      this.render();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  }
+
+  _tools() {
+    const pencil = h('button', { class: 'bt-draw', title: 'Modo dibujo: toca una casilla para resaltarla o arrastra para dibujar una flecha', html: svgIcon('pencil') });
+    const color = h('button', { class: 'bt-color', title: 'Color del dibujo' }, h('span', { class: 'dot' }));
+    const clear = h('button', { class: 'bt-clear', title: 'Borrar dibujos', html: svgIcon('trash') });
+    const paint = () => {
+      pencil.classList.toggle('on', this.drawMode);
+      this.el.classList.toggle('drawing', this.drawMode);
+      const c = this.drawColor === 'default' ? ANNOT_COLORS.orange : ANNOT_COLORS[this.drawColor];
+      color.firstChild.style.background = c;
+    };
+    pencil.onclick = () => { this.drawMode = !this.drawMode; paint(); };
+    color.onclick = () => { this.drawColor = DRAW_CYCLE[(DRAW_CYCLE.indexOf(this.drawColor) + 1) % DRAW_CYCLE.length]; paint(); };
+    clear.onclick = () => this.clearDrawings();
+    paint();
+    return h('div', { class: 'board-tools' }, pencil, color, clear);
+  }
+
+  // ---------------- ratón / dedo
   _down(e) {
-    if (e.button !== undefined && e.button !== 0) return;
     const sq = this._squareFromPoint(e.clientX, e.clientY);
     if (!sq) return;
+    const right = e.button === 2 || (e.button === 0 && e.ctrlKey && isMac);
+    if (this.opts.annotate !== false && (right || (this.drawMode && e.button === 0))) { this._annotate(e, sq); return; }
+    if (e.button !== undefined && e.button !== 0) return;
+    // clic izquierdo: borra los dibujos (como en chess.com)
+    if (this.userArrows.length || Object.keys(this.userMarks).length) { this.userArrows = []; this.userMarks = {}; this._drawArrows(); }
     // modo "toca una casilla" (preguntas de lecciones)
     if (this.opts.onSquare && this.opts.onSquare(sq)) { e.preventDefault(); return; }
+    const premoving = !this._canMove(sq) && this._canPremove(sq);
     // clic en destino con pieza seleccionada
-    if (this.selected && this.selected !== sq && !this._canMove(sq)) {
+    if (this.selected && this.selected !== sq && !this._canMove(sq) && !(this.selPremove && this._canPremove(sq))) {
       this._tryMove(this.selected, sq);
       return;
     }
-    if (!this._canMove(sq)) { this.selected = null; this.render(); return; }
+    if (!this._canMove(sq) && !premoving) {
+      this.selected = null;
+      this.selPremove = false;
+      if (this.premove) { this.premove = null; this.opts.onPremoveCancel?.(); }
+      this.render();
+      return;
+    }
     e.preventDefault();
     const wasSelected = this.selected === sq;
     this.selected = sq;
+    this.selPremove = premoving;
     this.render();
     const img = this.squaresEl.querySelector(`[data-sq="${sq}"] img.piece`);
     if (!img) return;
@@ -211,6 +339,7 @@ export class Board {
         else this.render();
       } else if (wasSelected) {
         this.selected = null;
+        this.selPremove = false;
         this.render();
       }
     };
@@ -220,6 +349,17 @@ export class Board {
   }
 
   async _tryMove(from, to) {
+    if (this.selPremove) {
+      this.selected = null;
+      this.selPremove = false;
+      if (!premoveDests(this.chess, from).includes(to)) { this.render(); return; }
+      const p = this.chess.get(from);
+      const promotion = p?.type === 'p' && (to[1] === '8' || to[1] === '1') ? 'q' : undefined;
+      this.premove = { from, to, promotion };
+      this.render();
+      this.opts.onPremove?.(from, to, promotion);
+      return;
+    }
     const legal = this.chess.moves({ square: from, verbose: true }).filter((m) => m.to === to);
     this.selected = null;
     if (!legal.length) { this.render(); return; }
@@ -243,4 +383,40 @@ export class Board {
       this.el.append(box);
     });
   }
+}
+
+/**
+ * Destinos posibles de un premove: el movimiento geométrico de la pieza,
+ * sin tener en cuenta lo que haya en medio (la posición cambiará tras la
+ * jugada del rival). Al ejecutarlo se comprueba si es legal.
+ */
+export function premoveDests(chess, sq) {
+  const p = chess.get(sq);
+  if (!p) return [];
+  const f = FILES.indexOf(sq[0]);
+  const r = +sq[1] - 1;
+  const out = [];
+  const add = (df, dr) => { const nf = f + df, nr = r + dr; if (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) out.push(FILES[nf] + (nr + 1)); };
+  const slide = (dirs) => { for (const [df, dr] of dirs) for (let k = 1; k < 8; k++) add(df * k, dr * k); };
+  const ROOK = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const BISHOP = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+  switch (p.type) {
+    case 'n': for (const [a, b] of [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]]) add(a, b); break;
+    case 'b': slide(BISHOP); break;
+    case 'r': slide(ROOK); break;
+    case 'q': slide(ROOK); slide(BISHOP); break;
+    case 'k':
+      for (const [a, b] of [...ROOK, ...BISHOP]) add(a, b);
+      if (sq === (p.color === 'w' ? 'e1' : 'e8')) { add(2, 0); add(-2, 0); }
+      break;
+    case 'p': {
+      const dir = p.color === 'w' ? 1 : -1;
+      add(0, dir);
+      if (r === (p.color === 'w' ? 1 : 6)) add(0, 2 * dir);
+      add(1, dir); add(-1, dir);
+      break;
+    }
+  }
+  // no sobre tus propias piezas que no se van a mover… salvo que el rival las capture: se permite todo menos tu rey
+  return out.filter((s) => !(chess.get(s)?.type === 'k' && chess.get(s)?.color === p.color));
 }

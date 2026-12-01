@@ -366,3 +366,22 @@ button[disabled] { opacity: .45; cursor: default; }
 .badge-card.got .bdg { background: var(--yellow); color: var(--yellow-ink); }
 .bdg .ic { width: 24px; height: 24px; }
 .coord-target { font-size: 4em; font-weight: 800; color: var(--yellow); text-align: center; letter-spacing: .05em; }
+
+/* ---------- dibujos del usuario (clic derecho) y premove ---------- */
+.sq.umark::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.sq.umark-red::before { background: rgba(226, 112, 106, .78); }
+.sq.umark-green::before { background: rgba(140, 192, 122, .78); }
+.sq.umark-blue::before { background: rgba(127, 169, 214, .78); }
+.sq.umark-yellow::before { background: rgba(242, 220, 143, .85); }
+.sq.umark-orange::before { background: rgba(231, 168, 62, .78); }
+.sq.pre::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(127, 169, 214, .55); }
+.sq.pre-sel::after { background: rgba(127, 169, 214, .7); }
+.dest.pre-dest { background: rgba(127, 169, 214, .55); }
+.board.drawing { outline: 3px solid var(--yellow); outline-offset: 2px; cursor: crosshair; }
+.board-tools { display: none; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+.board-tools button { padding: 6px 10px; }
+.board-tools button .i, .board-tools button svg { width: 20px; height: 20px; }
+.board-tools .bt-draw.on { background: var(--yellow); color: var(--yellow-ink); border-color: var(--yellow); }
+.board-tools .dot { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--text); }
+@media (pointer: coarse) { .board-tools { display: flex; } }
+.pre-info { color: var(--sky); font-weight: 500; }

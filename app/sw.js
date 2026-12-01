@@ -1,7 +1,7 @@
 // Service worker: permite usar CHESSE sin conexión.
 // Código (html/js/css): primero red y, si falla, caché (así ves los cambios al instante).
 // Datos pesados (motor, puzzles, piezas): primero caché.
-const VERSION = 'chesse-v7';
+const VERSION = 'chesse-v8';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/util.js', 'js/board.js', 'js/engine.js', 'js/bot.js', 'js/store.js', 'js/analysis.js',

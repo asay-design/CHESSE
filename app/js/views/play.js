@@ -182,7 +182,18 @@ function gameScreen(root, g) {
     orientation: g.userColor,
     movable: () => (!g.result && !coachBusy && chess.turn() === g.userColor ? g.userColor : null),
     onMove: (from, to, promotion) => userMove(from, to, promotion),
+    // premove: mientras piensa el bot puedes dejar preparada tu jugada
+    premovable: () => (!g.result && !coachBusy && chess.turn() !== g.userColor && settings.get('premove') !== 'off' ? g.userColor : null),
+    onPremove: (from, to, promotion) => { premove = { from, to, promotion }; showStatus(); },
+    onPremoveCancel: () => { premove = null; showStatus(); },
   });
+  let premove = null;
+  function showStatus() {
+    if (g.result) return;
+    status.textContent = chess.turn() === g.userColor ? 'Tu turno' : `${bot ? bot.name : 'El bot'} está pensando…`;
+    if (premove) status.append(h('span', { class: 'pre-info' }, ` · Premove: ${premove.from}→${premove.to} (clic fuera para cancelar)`));
+  }
+  function clearPremove() { premove = null; board.setPremove(null); }
 
   root.replaceChildren(h('div', { class: 'layout' },
     h('div', { class: 'board-col' }, topBar, boardWrap, botBar),
@@ -239,7 +250,7 @@ function gameScreen(root, g) {
     bars();
     renderMoves();
     renderActions();
-    if (!g.result) status.textContent = chess.turn() === g.userColor ? 'Tu turno' : `${bot ? bot.name : 'El bot'} está pensando…`;
+    showStatus();
   }
 
   async function persist() { await store.set('current', g); }
@@ -350,9 +361,18 @@ function gameScreen(root, g) {
     g.moves.push(m.from + m.to + (m.promotion || ''));
     applyClock(m.color);
     soundForMove(m, chess);
+    const pm = premove;
+    premove = null;
+    board.premove = null;
     refresh(true);
     await persist();
-    if (!checkEnd() && g.coach) coach.prepare(chess.fen());
+    if (checkEnd()) return;
+    if (pm) {
+      const test = new Chess(chess.fen());
+      if (tryMove(test, pm)) { await new Promise((r) => setTimeout(r, 80)); if (!destroyed && !g.result) userMove(pm.from, pm.to, pm.promotion); return; }
+      status.append(h('span', { class: 'pre-info' }, ' · Premove cancelado: ya no era legal'));
+    }
+    if (g.coach) coach.prepare(chess.fen());
   }
 
   async function undo() {
@@ -361,6 +381,7 @@ function gameScreen(root, g) {
     if (chess.turn() !== g.userColor) { chess.undo(); g.moves.pop(); }
     else { chess.undo(); g.moves.pop(); if (g.moves.length && chess.turn() !== g.userColor) { chess.undo(); g.moves.pop(); } }
     g.undos++;
+    clearPremove();
     hush(); hintLevel = 0;
     refresh(false);
     await persist();
@@ -382,6 +403,7 @@ function gameScreen(root, g) {
     if (g.result) return;
     g.result = result;
     g.termination = termination;
+    premove = null; board.setPremove(null);
     clearInterval(tickTimer);
     if (token) playEngine().cancel(token);
     coach.stop();
