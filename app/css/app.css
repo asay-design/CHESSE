@@ -311,3 +311,20 @@ a.lnode:hover { border-color: var(--yellow); }
 
 .toast { position: fixed; z-index: 200; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--yellow); color: var(--yellow-ink); padding: 10px 16px; border-radius: 12px; font-weight: 600; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); transition: opacity .4s; max-width: 90vw; }
 .toast.out { opacity: 0; }
+
+/* ---------- escalera y profesor en partida ---------- */
+.ladder { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.ladder[hidden] { display: none; }
+.bot-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); text-align: left; color: var(--text); }
+.bot-card.on { border-color: var(--yellow); box-shadow: 0 0 0 3px rgba(242, 220, 143, .15); }
+.bot-card.locked { opacity: .5; }
+.bot-card .bc-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.bot-card .bc-state { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; color: var(--yellow); }
+.avatar { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #10201f; font-weight: 800; font-size: 1.1em; flex: none; overflow: hidden; }
+.avatar img { width: 100%; height: 100%; }
+.avatar.small { width: 24px; height: 24px; font-size: .8em; }
+label.check { display: flex; align-items: center; gap: 10px; margin-top: 18px; cursor: pointer; }
+label.check input { width: 20px; height: 20px; accent-color: var(--yellow); }
+button.toggle.on { border-color: var(--yellow); color: var(--yellow); }
+button[disabled] { opacity: .45; cursor: default; }
+.side-col .coach { margin-bottom: 10px; }

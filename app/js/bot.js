@@ -20,7 +20,23 @@ export const LEVELS = [
 export function levelInfo(i) { return LEVELS[Math.max(0, Math.min(LEVELS.length - 1, i))]; }
 
 /** Elige la jugada del bot. Devuelve un UCI o null. */
-export async function botMove(engine, fen, levelIndex, token) {
+/** Sesgo (en centipeones) de un estilo de juego hacia una jugada. */
+export function styleBias(style, m, chess) {
+  if (!style || style === 'libre') return 0;
+  let b = 0;
+  const check = /\+|#/.test(m.san);
+  if (style === 'agresivo') { if (m.captured) b += 30; if (check) b += 45; if (m.piece === 'q') b += 10; }
+  if (style === 'solido') {
+    if (/O-O/.test(m.san)) b += 60;
+    if ((m.piece === 'n' || m.piece === 'b') && (m.from[1] === '1' || m.from[1] === '8')) b += 25;
+    if (m.piece === 'q' && chess.history().length < 16) b -= 40;
+    if (m.piece === 'p' && 'fgh'.includes(m.from[0])) b -= 15;
+  }
+  if (style === 'peones') { if (m.piece === 'p') b += 35; if (m.promotion) b += 80; }
+  return b;
+}
+
+export async function botMove(engine, fen, levelIndex, token, style = 'libre') {
   const L = levelInfo(levelIndex);
   const chess = new Chess(fen);
   const legal = chess.moves({ verbose: true });
@@ -38,7 +54,10 @@ export async function botMove(engine, fen, levelIndex, token) {
     const res = await engine.analyse(fen, { depth: L.depth, multipv: L.multipv, token });
     if (!res || !res.lines.length) return res?.bestmove || null;
     const best = evalToCp(res.lines[0]);
-    const weights = res.lines.map((l) => Math.exp(-(best - evalToCp(l)) / L.temp));
+    const weights = res.lines.map((l) => {
+      const mv = new Chess(fen).move({ from: l.pv[0].slice(0, 2), to: l.pv[0].slice(2, 4), promotion: l.pv[0][4] });
+      return Math.exp(-(best - evalToCp(l) - styleBias(style, mv, chess)) / L.temp);
+    });
     const total = weights.reduce((a, b) => a + b, 0);
     let r = Math.random() * total;
     for (let i = 0; i < res.lines.length; i++) {
