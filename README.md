@@ -4,6 +4,10 @@ Ajedrez personal, gratuito y **sin conexión**, para el ordenador y el móvil An
 
 - **Aprende desde cero** con una ruta por unidades: lecciones interactivas cortas (explicación, "recoge las estrellas", haz la jugada, preguntas), un **mini-examen** al final de cada lección (de 1 a 3 estrellas; con un 70 % se desbloquea la siguiente), un **examen por unidad**, **repasos espaciados** a los 3, 7 y 30 días y una **prueba de nivel** para saltarte lo que ya sabes.
 - **Aperturas**: repertorio de **Escocesa** con blancas y **Caro-Kann** con negras (9 líneas comentadas jugada a jugada). Se aprenden en el curso y se repasan en el **entrenador de repertorio**, al estilo Chessable: primero con flechas y explicaciones, luego de memoria con repetición espaciada (1, 3, 7, 14, 30 y 60 días). Al terminar una línea puedes jugarla contra el bot desde esa posición.
+- **Finales básicos**: mate con dama y con torre, regla del cuadrado y oposición, **jugando contra Stockfish** hasta conseguir el objetivo (con aviso de ahogado).
+- **Progreso**: objetivo diario (1 lección o repaso, 5 puzzles y 1 partida) con racha, XP por día, estadísticas, 14 medallas y un minijuego de coordenadas para entrenar la visión del tablero.
+- **Escalera de rivales**: 11 bots con nombre y estilo propio (agresivo, sólido, peonero…) desde ~400 hasta el *Gran Maestro Queso*; ganar a uno desbloquea el siguiente.
+- **Profesor en la partida** (opcional): te avisa **antes** de un error grave, explicando el problema sin dar la solución, y te deja cambiar la jugada. También ofrece pistas en 3 niveles (idea, pieza, jugada) y un botón para ver qué amenaza el rival.
 - **Juega contra un bot** de 12 niveles (de ~400 a 3000+ Elo), con tiempo infinito o reloj (incluido uno personalizado), velocidad de respuesta ajustable (al instante, fija o "humana" variable), deshacer y guardado automático.
 - **Análisis post-partida** al estilo de chess.com: precisión, gráfica de evaluación, jugadas clasificadas (brillante, mejor, imprecisión, error grave…), momentos clave y botón **Reintentar**.
 - **Profesor local**: explica cada jugada en español ("deja el alfil de c4 sin defensa…", "había mate en 2…", "era un ataque doble…") y te recomienda qué temas practicar. **No usa ninguna IA ni internet**: todo sale de Stockfish y de reglas de ajedrez.
@@ -101,8 +105,11 @@ Cada dispositivo guarda sus propios datos. Para moverlos, usa **Ajustes → Copi
 serve.py                 servidor local (solo biblioteca estándar): cabeceras COOP/COEP y puente al Stockfish nativo
 app/                     la app (HTML + JS sin compilación)
   index.html, sw.js, manifest.webmanifest
-  js/                    lógica (motor, tablero, bot, análisis, profesor, puzzles)
+  js/                    lógica (motor, tablero, bot, análisis, profesor, puzzles, escalera, coach)
+  js/learn/              curso: progreso, reproductor de lecciones, medallas
+  js/learn/content/      contenido de las 6 unidades (fundamentos, táctica, aperturas, finales)
   js/views/              pantallas
+  js/dev/                herramientas de prueba (conductor automático de lecciones)
   vendor/stockfish/      Stockfish 19 lite en WASM: multihilo (1,7 MB) y de un hilo (1,8 MB) como respaldo
   vendor/chessjs/        reglas del ajedrez
   data/puzzles.txt       39k puzzles (generado)
@@ -136,10 +143,17 @@ Si cambias ficheros pesados (puzzles, motor), sube `VERSION` en `app/sw.js` para
 - **Iconos SVG propios en vez de emojis**, para que se vean igual en todos los sistemas. La paleta es turquesa apagado con resaltes en amarillo pastel; las variables están al principio de `app/css/app.css`.
 - **Profesor sin LLM.** Las explicaciones se generan con reglas verificadas por el motor, así que nunca se inventan jugadas. Más adelante se podría añadir, como opción, un modelo pequeño local que redacte los textos.
 
-## Próximos pasos (fases 4 y 5)
+## Comprobar el contenido del curso
 
-- Entrenador de aperturas con árbol de repertorio y repetición espaciada, a partir de `openings.json`.
-- Currículo estructurado: lecciones cortas por niveles (fundamentos, tácticas, finales básicos) que enlazan con los temas de puzzles.
+Cada posición del curso se puede verificar desde la consola del navegador (con `python3 serve.py` en marcha):
+
+```js
+const v = await import('./js/learn/validate.js');
+v.validateCourse();              // FEN, jugadas legales, mates, jaques, enroques…
+await v.validateWithEngine();    // con Stockfish: que cada solución sea la mejor y no haya alternativas igual de buenas sin aceptar
+```
+
+Y `js/dev/drive.js` resuelve automáticamente cualquier lección o examen abierto en pantalla, para comprobar que se puede completar.
 
 ## Licencias
 

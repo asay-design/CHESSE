@@ -2,6 +2,7 @@
 // repaso espaciado (Leitner) y estadísticas por tema.
 import { store } from './store.js';
 import { glickoUpdate } from './glicko2.js';
+import { addPuzzle } from './learn/progress.js';
 
 let DB = null; // { themes:[], list:[{id,fen,moves,rating,themes:[]}] }
 
@@ -79,6 +80,7 @@ export async function recordAttempt(puzzle, ok, { rated = true, srsKey = null } 
     else item.due = Date.now() + SRS_DAYS[item.box] * DAY;
   }
   await save();
+  addPuzzle(ok);
   return { before, after: Math.round(s.rating) };
 }
 

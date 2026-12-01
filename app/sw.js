@@ -1,13 +1,13 @@
 // Service worker: permite usar CHESSE sin conexión.
 // Código (html/js/css): primero red y, si falla, caché (así ves los cambios al instante).
 // Datos pesados (motor, puzzles, piezas): primero caché.
-const VERSION = 'chesse-v6';
+const VERSION = 'chesse-v7';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/util.js', 'js/board.js', 'js/engine.js', 'js/bot.js', 'js/store.js', 'js/analysis.js',
   'js/teacher.js', 'js/puzzles.js', 'js/glicko2.js', 'js/openings.js', 'js/themes.js', 'js/notation.js',
   'js/icons.js', 'js/coach.js', 'js/ladder.js', 'js/learn/progress.js', 'js/learn/player.js', 'js/learn/course.js',
-  'js/learn/content/fundamentos.js', 'js/learn/content/tactica.js', 'js/learn/content/aperturas.js', 'js/views/openings.js', 'js/views/learn.js', 'js/views/play.js', 'js/views/analysis.js', 'js/views/puzzles.js', 'js/views/games.js', 'js/views/settings.js',
+  'js/learn/content/fundamentos.js', 'js/learn/content/tactica.js', 'js/learn/content/aperturas.js', 'js/learn/content/finales.js', 'js/learn/badges.js', 'js/views/progress.js', 'js/views/coords.js', 'js/views/openings.js', 'js/views/learn.js', 'js/views/play.js', 'js/views/analysis.js', 'js/views/puzzles.js', 'js/views/games.js', 'js/views/settings.js',
   'vendor/chessjs/chess.js', 'vendor/stockfish/stockfish-19-lite-single.js', 'vendor/stockfish/stockfish-19-lite-single.wasm',
   'vendor/stockfish/stockfish-19-lite.js', 'vendor/stockfish/stockfish-19-lite.wasm',
   'data/puzzles.txt', 'data/openings.json',

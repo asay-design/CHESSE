@@ -62,6 +62,19 @@ export async function drive({ max = 40, wrongFirst = false, extraPool = [] } = {
       for (const s of step.stars) { await move(sq + s); sq = s; await sleep(80); }
     }
     if (step.type === 'move') for (let i = 0; i < step.moves.length; i += 2) { await move(step.moves[i]); await sleep(700); }
+    if (step.type === 'play') {
+      const player = document.querySelector('.lesson-panel').__player;
+      const { analysisEngine } = await import('../engine.js');
+      const eng = await analysisEngine();
+      const user = new Chess(step.fen).turn();
+      for (let k = 0; k < 200 && !btn('Continuar') && !document.querySelector('.fb.bad'); k++) {
+        if (player.board.chess.turn() !== user) { await sleep(120); continue; }
+        const r = await eng.analyse(player.board.fen, { depth: 16 });
+        await move(r.bestmove + (r.bestmove?.length === 4 && /7$/.test(r.bestmove.slice(1, 2)) ? '' : ''));
+        await sleep(350);
+      }
+      if (document.querySelector('.fb.bad')) log.push('  play falló: ' + document.querySelector('.fb.bad').textContent);
+    }
     await sleep(250);
     const c = btn('Continuar');
     if (c) c.click(); else log.push('  (sin Continuar) fb=' + (document.querySelector('.fb')?.textContent || ''));

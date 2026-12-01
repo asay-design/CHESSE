@@ -4,10 +4,11 @@
 import { PIEZAS, REGLAS } from './content/fundamentos.js';
 import { TACTICA, MATES } from './content/tactica.js';
 import { APERTURAS } from './content/aperturas.js';
+import { FINALES } from './content/finales.js';
 import { Chess, tryMove } from '../util.js';
 import { loadPuzzles } from '../puzzles.js';
 
-export const UNITS = [PIEZAS, REGLAS, TACTICA, MATES, APERTURAS];
+export const UNITS = [PIEZAS, REGLAS, TACTICA, MATES, APERTURAS, FINALES];
 
 /** Convierte un puzzle de Lichess en un paso 'move' (el primer movimiento es del rival). */
 export function puzzleToStep(p) {

@@ -115,3 +115,34 @@ export async function awardBadge(id) {
   await saveLearn();
   return true;
 }
+
+// ---------- objetivo diario y racha ----------
+export const DAILY_GOAL = { lessons: 1, puzzles: 5, games: 1 };
+
+export function dayDone(d) {
+  return !!d && Object.entries(DAILY_GOAL).every(([k, n]) => (d[k] || 0) >= n);
+}
+
+/** Días seguidos cumpliendo el objetivo (si hoy aún no, cuenta hasta ayer). */
+export function goalStreak(s) {
+  let n = 0;
+  let t = Date.now();
+  if (!dayDone(s.daily[today(t)])) t -= 86400000;
+  while (dayDone(s.daily[today(t)])) { n++; t -= 86400000; }
+  return n;
+}
+
+/** Puzzle resuelto o fallado (cuenta para el objetivo diario). */
+export async function addPuzzle(ok) {
+  const s = await getLearn();
+  if (ok) s.puzzlesSolved = (s.puzzlesSolved || 0) + 1;
+  await addActivity('puzzles', ok ? 3 : 1);
+}
+
+export async function recordCoords(score) {
+  const s = await getLearn();
+  const best = s.coordsBest || 0;
+  if (score > best) s.coordsBest = score;
+  await addActivity(null, Math.min(10, score));
+  return score > best;
+}

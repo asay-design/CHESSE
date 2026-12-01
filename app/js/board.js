@@ -65,7 +65,7 @@ export class Board {
     const frag = document.createDocumentFragment();
     const dests = this.selected ? this.chess.moves({ square: this.selected, verbose: true }).map((m) => m.to) : [];
     const checkSq = this.chess.inCheck() ? this._kingSquare(this.chess.turn()) : null;
-    const showCoords = localStorage.getItem('chesse:coords') !== 'off';
+    const showCoords = this.opts.coords !== false && localStorage.getItem('chesse:coords') !== 'off';
     for (let row = 0; row < 8; row++) {
       for (let col = 0; col < 8; col++) {
         const sq = this._sqAt(row, col);

@@ -54,6 +54,11 @@ export function validateStep(s, where) {
       }
       break;
     }
+    case 'play':
+      if (!c) { err('play sin fen'); break; }
+      if (!['mate', 'promote'].includes(s.goal)) err('objetivo desconocido ' + s.goal);
+      if (c.isGameOver()) err('la posición ya ha terminado');
+      break;
     case 'info': break;
     default: err('tipo desconocido ' + s.type);
   }
@@ -87,6 +92,15 @@ export async function validateWithEngine(units = UNITS, { depth = 14 } = {}) {
   const out = [];
   for (const u of units) for (const l of u.lessons) for (const [kind, list] of [['paso', l.steps], ['test', l.test]]) {
     for (const [i, s] of list.entries()) {
+      if (s.type === 'play') {
+        const res = await eng.analyse(s.fen, { depth: 22 });
+        const ln = res?.lines[0];
+        const where = `${l.id} ${kind} ${i + 1}`;
+        if (!ln) { out.push(`${where}: sin análisis`); continue; }
+        if (ln.mate != null ? ln.mate <= 0 : ln.cp < 400) out.push(`${where}: la posición no está ganada (${ln.mate != null ? 'M' + ln.mate : ln.cp})`);
+        if (s.goal === 'mate' && ln.mate != null && s.maxMoves && ln.mate > s.maxMoves - 2) out.push(`${where}: mate en ${ln.mate} y solo se permiten ${s.maxMoves} jugadas`);
+        continue;
+      }
       if (s.type !== 'move' || s.accept === 'engine' || s.demo || s.repertoire) continue;
       if (u.id === 'piezas' || u.id === 'reglas') continue; // ejercicios de reglas, no de calidad
       const where = `${l.id} ${kind} ${i + 1}`;

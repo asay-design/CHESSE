@@ -334,3 +334,35 @@ button[disabled] { opacity: .45; cursor: default; }
 .lnode.line-due .lcircle { background: var(--yellow); border-color: var(--yellow); color: var(--yellow-ink); }
 .lnode.line-ok .lcircle { background: var(--teal); border-color: var(--teal); color: var(--bg); }
 .lesson-panel p { margin: 8px 0 0; }
+
+/* ---------- progreso ---------- */
+.goal-link { display: block; color: var(--text); text-decoration: none; }
+.goal-link:hover { border-color: var(--yellow); }
+.goal-more { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.daily-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.daily .streak { color: var(--yellow); font-weight: 700; }
+.goals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.goal { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 4px 8px; align-items: center; padding: 8px; border-radius: 10px; background: var(--panel2); }
+.goal .meter { grid-column: 1 / -1; }
+.goal-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--bg); color: var(--teal); }
+.goal.done .goal-ic { background: var(--teal); color: var(--bg); }
+.goal.done .meter span { background: var(--yellow); }
+.goal-txt { display: flex; flex-direction: column; line-height: 1.2; }
+.daily.compact .goal { padding: 6px; }
+@media (max-width: 480px) { .goals { grid-template-columns: 1fr; } }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 140px; align-items: end; }
+.wday { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; }
+.wbar { flex: 1; width: 70%; display: flex; align-items: flex-end; background: var(--bg); border-radius: 6px; overflow: hidden; }
+.wbar span { width: 100%; background: var(--teal); border-radius: 6px 6px 0 0; }
+.wday.today .wbar span { background: var(--yellow); }
+.wxp { color: var(--muted); min-height: 1.2em; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.stat { background: var(--panel2); border-radius: 10px; padding: 10px; }
+.stat .big { color: var(--yellow); }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.badge-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 12px 8px; border-radius: 12px; background: var(--panel2); opacity: .55; }
+.badge-card.got { opacity: 1; border: 1px solid var(--yellow); }
+.bdg { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--bg); color: var(--muted); }
+.badge-card.got .bdg { background: var(--yellow); color: var(--yellow-ink); }
+.bdg .ic { width: 24px; height: 24px; }
+.coord-target { font-size: 4em; font-weight: 800; color: var(--yellow); text-align: center; letter-spacing: .05em; }

@@ -6,6 +6,9 @@ import { StepPlayer, rich } from '../learn/player.js';
 import { UNITS, findLesson, findUnit, computeStatus, shuffle, puzzleQuestions } from '../learn/course.js';
 import { themeName } from '../themes.js';
 import { dueLines } from './openings.js';
+import { dailyGoalCard } from './progress.js';
+import { checkBadges, toastBadges } from '../learn/badges.js';
+import { goalStreak, addActivity } from '../learn/progress.js';
 import {
   getLearn, recordLesson, recordExam, recordReview, dueLessonReviews, testOutUnit, setPlacementDone, awardBadge,
 } from '../learn/progress.js';
@@ -23,6 +26,7 @@ export async function viewLearn(root) {
   const due = await dueLessonReviews();
   const dueRep = await dueLines();
   const pct = Math.round((100 * S.done) / Math.max(1, S.total));
+  checkBadges().then(toastBadges);
   const fresh = S.done === 0 && !st.placementDone;
 
   const head = h('div', { class: 'card learn-head' },
@@ -38,6 +42,8 @@ export async function viewLearn(root) {
     h('div', { class: 'progress' }, h('div', { class: 'bar', style: { width: pct + '%' } })),
     fresh ? h('p', { class: 'small' }, '¿Ya sabes algo de ajedrez? ', h('a', { href: '#/learn/placement' }, 'Haz la prueba de nivel'), ' y sáltate lo que ya dominas.') : '',
   );
+  const goal = h('a', { class: 'card goal-link', href: '#/progress', title: 'Mi progreso' }, dailyGoalCard(st, goalStreak(st), true),
+    h('div', { class: 'muted small goal-more' }, 'Ver mi progreso, medallas y minijuego', icon('next')));
 
   const units = UNITS.map((u, ui) => {
     const us = S.units[u.id];
@@ -69,7 +75,7 @@ export async function viewLearn(root) {
       h('div', { class: 'lnodes' }, ...nodes));
   });
 
-  root.replaceChildren(h('div', { class: 'learn' }, head, ...units));
+  root.replaceChildren(h('div', { class: 'learn' }, head, goal, ...units));
 }
 
 // ---------------------------------------------------------------- sesión
@@ -153,6 +159,7 @@ export async function viewLesson(root, id) {
   }).then(async (r) => {
     if (!r || !root.isConnected) return;
     const rec = await recordLesson(id, r.score, r.total);
+    checkBadges().then(toastBadges);
     const after = computeStatus(await getLearn());
     const nxt = after.next;
     const buttons = [];
@@ -190,6 +197,7 @@ export async function viewExam(root, unitId) {
   }).then(async (r) => {
     if (!r || !root.isConnected) return;
     const rec = await recordExam(unitId, r.score, r.total, unit.examPass);
+    checkBadges().then(toastBadges);
     let badge = false;
     if (rec.passed) badge = await awardBadge('unidad-' + unitId);
     const weak = [...new Set(r.results.filter((x) => x.points < 1 && x.q._lesson).map((x) => x.q._lesson))].map((l) => findLesson(l)?.title).filter(Boolean);
@@ -234,6 +242,7 @@ export async function viewReview(root) {
       await recordReview(id, ok);
       lines.push(`${ok ? '✔' : '✖'} **${findLesson(id).title}**: ${fmt(pts)}/${n}${ok ? '' : ' · mañana otra vez'}`);
     }
+    await addActivity('lessons', 10);
     resultCard(root, { title: 'Repaso terminado', score: r.score, total: r.total, passed: true, lines, buttons: [h('a', { class: 'button primary', href: '#/learn' }, 'Mapa')] });
   });
   return () => cleanup?.();

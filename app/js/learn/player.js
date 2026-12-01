@@ -7,6 +7,7 @@
 //         lines?:[[uci...]] líneas alternativas completas igual de correctas.
 //  quiz   { text, fen?, options:[...], answer, explain? }           elección múltiple
 //  square { text, fen, answer:[sq], multi?, explain? }              toca la casilla / pieza
+//  play   { text, fen, goal:'mate'|'promote', maxMoves, depth? }    juega contra Stockfish hasta el objetivo
 import { Chess, h, tryMove, playSound, soundForMove, evalToCp, winPct } from '../util.js';
 import { analysisEngine } from '../engine.js';
 import { Board } from '../board.js';
@@ -62,6 +63,7 @@ export class StepPlayer {
   play(step, { graded = false } = {}) {
     this.h = {};
     this.panel.__step = step; // para las pruebas automáticas
+    this.panel.__player = this;
     this.panel.replaceChildren();
     const text = h('div', { class: 'step-text', html: rich(step.text || '') });
     const body = h('div', { class: 'step-body' });
@@ -228,6 +230,55 @@ export class StepPlayer {
             } }, o));
           });
           body.append(opts);
+          break;
+        }
+
+        case 'play': {
+          let chess = new Chess(step.fen);
+          const user = chess.turn();
+          let moves = 0;
+          let busy = false;
+          let over = false;
+          const counter = h('span', { class: 'muted small' });
+          const upd = () => { counter.textContent = `Tus jugadas: ${moves}${step.maxMoves ? ' de ' + step.maxMoves + ' como máximo' : ''}`; };
+          upd();
+          body.append(counter);
+          const reset = () => {
+            chess = new Chess(step.fen); moves = 0; over = false; busy = false;
+            this.board.setPosition(step.fen); this.board.setMarks({}); fb.className = 'fb'; fb.textContent = '';
+            actions.replaceChildren(); upd();
+          };
+          const fail = (msg) => {
+            over = true;
+            bad(msg);
+            if (graded) { finish(0); return; }
+            actions.replaceChildren(h('button', { class: 'primary', onclick: reset }, icon('repeat'), 'Otra vez'),
+              h('button', { onclick: () => resolve({ points: 0, correct: false }) }, 'Saltar'));
+          };
+          const userPawnsOrQueen = () => chess.board().flat().some((p) => p && p.color === user && (p.type === 'p' || p.type === 'q'));
+          this.h.movable = () => (busy || over || chess.turn() !== user ? null : user);
+          this.h.onMove = async (from, to, promotion) => {
+            const m = tryMove(chess, { from, to, promotion });
+            if (!m) return;
+            moves++; upd();
+            this.board.setPosition(chess.fen(), { lastMove: m });
+            soundForMove(m, chess);
+            if ((step.goal === 'mate' && chess.isCheckmate()) || (step.goal === 'promote' && m.promotion)) {
+              over = true; good(step.success || '¡Objetivo conseguido!'); finish(1); return;
+            }
+            if (chess.isGameOver()) { fail(chess.isStalemate() ? '¡Ahogado! Son tablas. Antes de mover, comprueba que el rey rival tiene alguna jugada.' : 'La partida ha terminado en tablas.'); return; }
+            if (step.maxMoves && moves >= step.maxMoves) { fail(`Has llegado a ${step.maxMoves} jugadas sin conseguirlo. ¡Inténtalo otra vez!`); return; }
+            busy = true;
+            const eng = await analysisEngine();
+            const r = await eng.analyse(chess.fen(), { depth: step.depth || 10 });
+            if (this.dead || over) return;
+            const rm = r?.bestmove ? tryMove(chess, r.bestmove) : null;
+            busy = false;
+            if (rm) { this.board.setPosition(chess.fen(), { lastMove: rm, animate: rm }); soundForMove(rm, chess); }
+            if (step.goal === 'promote' && !userPawnsOrQueen()) { fail('Han capturado tu peón. ¡Otra vez!'); return; }
+            if (chess.isGameOver()) fail('La partida ha terminado sin conseguir el objetivo.');
+          };
+          if (!graded) actions.append(h('button', { onclick: () => resolve({ points: 0, correct: false }) }, icon('skip'), 'Saltar'));
           break;
         }
 
