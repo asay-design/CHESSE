@@ -19,6 +19,11 @@ export function validateStep(s, where) {
       const first = new Chess(c.fen(), { skipValidation: true });
       for (const [i, u] of s.moves.entries()) if (!tryMove(c, u)) { err(`jugada ilegal ${u} (#${i})`); break; }
       for (const a of s.alts || []) if (!tryMove(new Chess(first.fen(), { skipValidation: true }), a)) err('alternativa ilegal ' + a);
+      for (const L of s.lines || []) {
+        const c2 = new Chess(first.fen(), { skipValidation: true });
+        for (const u of L) if (!tryMove(c2, u)) { err('línea alternativa ilegal ' + L.join(' ')); break; }
+        if (/jaque mate|da mate|\bmate en/i.test(s.text) && !c2.isCheckmate()) err('línea alternativa sin mate ' + L.join(' '));
+      }
       if (/jaque mate|da mate|\bmate en/i.test(s.text) && !c.isCheckmate()) err('el texto pide mate y la línea no termina en mate');
       break;
     }
@@ -65,8 +70,45 @@ export function validateCourse(units = UNITS) {
       ids.add(l.id);
       l.steps.forEach((s, i) => { count++; errs.push(...validateStep(s, `${l.id} paso ${i + 1}`)); });
       l.test.forEach((s, i) => { count++; errs.push(...validateStep(s, `${l.id} test ${i + 1}`)); });
-      if (l.test.length < 5) errs.push(`${l.id}: menos de 5 preguntas de examen`);
+      if (l.test.length + Math.min(l.puzzles?.count || 0, 4) < 5) errs.push(`${l.id}: menos de 5 preguntas de examen`);
     }
   }
   return { checked: count, errors: errs };
+}
+
+/**
+ * Comprobación con Stockfish: para cada paso 'move', la primera jugada esperada
+ * debe ser la mejor (o casi), y avisa de otras jugadas igual de buenas que no se aceptan.
+ */
+export async function validateWithEngine(units = UNITS, { depth = 14 } = {}) {
+  const { analysisEngine } = await import('../engine.js');
+  const { evalToCp } = await import('../util.js');
+  const eng = await analysisEngine();
+  const out = [];
+  for (const u of units) for (const l of u.lessons) for (const [kind, list] of [['paso', l.steps], ['test', l.test]]) {
+    for (const [i, s] of list.entries()) {
+      if (s.type !== 'move' || s.accept === 'engine' || s.demo) continue;
+      if (u.id === 'piezas' || u.id === 'reglas') continue; // ejercicios de reglas, no de calidad
+      const where = `${l.id} ${kind} ${i + 1}`;
+      const c = new Chess(s.fen, { skipValidation: true });
+      if (!c.board().flat().some((p) => p && p.type === 'k')) continue; // sin reyes: ejercicio de movimiento
+      const res = await eng.analyse(s.fen, { depth, multipv: 4 });
+      if (!res?.lines.length) { out.push(`${where}: sin análisis`); continue; }
+      const accepted = new Set([s.moves[0], ...(s.alts || []), ...(s.lines || []).map((L) => L[0])]);
+      const score = (ln) => evalToCp(ln);
+      const best = score(res.lines[0]);
+      const mine = res.lines.find((ln) => accepted.has(ln.pv[0]));
+      if (!mine) out.push(`${where}: la solución ${s.moves[0]} no está entre las 4 mejores (mejor: ${res.lines[0].pv[0]} ${best})`);
+      else if (best - score(mine) > 60) out.push(`${where}: ${mine.pv[0]} es peor que ${res.lines[0].pv[0]} (${score(mine)} vs ${best})`);
+      for (const ln of res.lines) {
+        if (accepted.has(ln.pv[0])) continue;
+        const after = new Chess(s.fen, { skipValidation: true });
+        tryMove(after, ln.pv[0]);
+        if (s.mateOk !== false && after.isCheckmate()) continue; // los mates siempre se aceptan
+        if (/en una jugada|^Da (jaque )?mate/i.test(s.text)) continue; // piden mate inmediato
+        if (mine && score(ln) >= score(mine) - 30 && score(mine) > 150) out.push(`${where}: ${ln.pv[0]} (${score(ln)}) también es buena y no se acepta`);
+      }
+    }
+  }
+  return out;
 }

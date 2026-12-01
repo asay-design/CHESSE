@@ -3,7 +3,8 @@
 import { h } from '../util.js';
 import { icon } from '../icons.js';
 import { StepPlayer, rich } from '../learn/player.js';
-import { UNITS, findLesson, findUnit, computeStatus, shuffle } from '../learn/course.js';
+import { UNITS, findLesson, findUnit, computeStatus, shuffle, puzzleQuestions } from '../learn/course.js';
+import { themeName } from '../themes.js';
 import {
   getLearn, recordLesson, recordExam, recordReview, dueLessonReviews, testOutUnit, setPlacementDone, awardBadge,
 } from '../learn/progress.js';
@@ -136,7 +137,9 @@ export async function viewLesson(root, id) {
   const S = computeStatus(await getLearn());
   if (!S.lessons[id]?.open) { location.hash = '#/learn'; return; }
   let cleanup = null;
-  const qs = shuffle(lesson.test).slice(0, LESSON_QUESTIONS);
+  const nP = lesson.puzzles ? Math.min(lesson.puzzles.count, LESSON_QUESTIONS - 1) : 0;
+  const puz = nP ? await puzzleQuestions({ ...lesson.puzzles, count: nP }) : [];
+  const qs = shuffle([...shuffle(lesson.test).slice(0, LESSON_QUESTIONS - puz.length), ...puz]);
   session(root, {
     title: `${lesson.unit.title} · ${lesson.title}`,
     teach: lesson.steps,
@@ -151,6 +154,7 @@ export async function viewLesson(root, id) {
     const buttons = [];
     if (rec.stars > 0 && nxt) buttons.push(h('a', { class: 'button primary', href: nxt.kind === 'lesson' ? `#/learn/lesson/${nxt.id}` : `#/learn/exam/${nxt.id}` }, nxt.kind === 'exam' ? 'Ir al examen' : 'Siguiente lección', icon('next')));
     buttons.push(h('button', { class: rec.stars > 0 ? '' : 'primary', onclick: () => viewLesson(root, id) }, icon('repeat'), 'Repetir'));
+    if (lesson.practiceTheme) buttons.push(h('a', { class: 'button', href: `#/puzzles/play?mode=theme&theme=${lesson.practiceTheme}` }, icon('puzzle'), `Puzzles de ${themeName(lesson.practiceTheme)}`));
     buttons.push(h('a', { class: 'button', href: '#/learn' }, 'Mapa'));
     resultCard(root, {
       title: rec.stars > 0 ? '¡Lección superada!' : 'Casi…', stars: rec.stars, score: r.score, total: r.total, passed: rec.stars > 0,
@@ -170,8 +174,8 @@ export async function viewExam(root, unitId) {
   let cleanup = null;
   const bank = unit.lessons.flatMap((l) => l.test.map((q) => ({ ...q, _lesson: l.id })));
   let qs = shuffle(bank).slice(0, unit.examSize);
-  if (unit.examExtra) {
-    const extra = await unit.examExtra(Math.ceil(unit.examSize / 2));
+  if (unit.examPuzzles) {
+    const extra = await puzzleQuestions(unit.examPuzzles);
     qs = shuffle([...qs.slice(0, unit.examSize - extra.length), ...extra]);
   }
   session(root, {

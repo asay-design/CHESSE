@@ -2,10 +2,13 @@
 // Tipos de paso:
 //  info   { text, fen?, arrows?, marks?, orientation? }           explicación
 //  stars  { text, fen, stars:[sq], piece? }                         recoge las estrellas
-//  move   { text, fen, moves:[uci...], alts?, hint?, success?, mateOk? }  haz la jugada (línea: tú, rival, tú…)
+//  move   { text, fen, moves:[uci...], alts?, hint?, success?, mateOk?, accept?:'engine', last?:{from,to} }
+//         haz la jugada (línea: tú, rival, tú…). accept:'engine' admite cualquier jugada casi tan buena.
+//         lines?:[[uci...]] líneas alternativas completas igual de correctas.
 //  quiz   { text, fen?, options:[...], answer, explain? }           elección múltiple
 //  square { text, fen, answer:[sq], multi?, explain? }              toca la casilla / pieza
-import { Chess, h, tryMove, playSound, soundForMove } from '../util.js';
+import { Chess, h, tryMove, playSound, soundForMove, evalToCp, winPct } from '../util.js';
+import { analysisEngine } from '../engine.js';
 import { Board } from '../board.js';
 import { icon } from '../icons.js';
 
@@ -16,6 +19,17 @@ export function rich(text) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** ¿La jugada que lleva de `before` a `after` es casi tan buena como la mejor? */
+async function engineAccepts(before, after) {
+  const eng = await analysisEngine();
+  const a = await eng.analyse(before, { depth: 12 });
+  const b = await eng.analyse(after, { depth: 12 });
+  if (!a?.lines[0]) return true;
+  const best = winPct(evalToCp(a.lines[0]));
+  const got = b?.lines[0] ? winPct(-evalToCp(b.lines[0])) : 50;
+  return best - got < 8;
+}
 
 export class StepPlayer {
   constructor(boardCol, panel) {
@@ -39,7 +53,7 @@ export class StepPlayer {
     if (!fen) return;
     const turn = fen.split(' ')[1] || 'w';
     this.board.setOrientation(step.orientation || (step.type === 'move' || step.type === 'stars' ? turn : 'w'));
-    this.board.setPosition(fen);
+    this.board.setPosition(fen, { lastMove: step.last || null });
     this.board.setArrows((step.arrows || []).map(([from, to, color]) => ({ from, to, color: color || 'var(--good)' })));
     this.board.setMarks(step.marks || {});
   }
@@ -47,6 +61,7 @@ export class StepPlayer {
   /** Muestra el paso y espera. Devuelve { points (0, 0.5 o 1), correct }. */
   play(step, { graded = false } = {}) {
     this.h = {};
+    this.panel.__step = step; // para las pruebas automáticas
     this.panel.replaceChildren();
     const text = h('div', { class: 'step-text', html: rich(step.text || '') });
     const body = h('div', { class: 'step-body' });
@@ -108,10 +123,11 @@ export class StepPlayer {
           const chess = new Chess(step.fen, { skipValidation: true });
           const user = chess.turn();
           let k = 0;
+          let line = step.moves; // línea elegida (puede haber alternativas en step.lines)
           let busy = false;
-          this.h.movable = () => (busy || k >= step.moves.length ? null : user);
+          this.h.movable = () => (busy || k >= line.length ? null : user);
           const reveal = () => {
-            const exp = step.moves[k];
+            const exp = line[k];
             this.board.setArrows([{ from: exp.slice(0, 2), to: exp.slice(2, 4), color: 'var(--good)' }]);
           };
           this.h.onMove = async (from, to, promotion) => {
@@ -119,7 +135,28 @@ export class StepPlayer {
             const m = tryMove(test, { from, to, promotion });
             if (!m) return;
             const uci = m.from + m.to + (m.promotion || '');
-            const ok = uci === step.moves[k] || (k === 0 && step.alts?.includes(uci)) || (step.mateOk !== false && test.isCheckmate());
+            let ok = uci === line[k] || (k === 0 && step.alts?.includes(uci)) || (step.mateOk !== false && test.isCheckmate());
+            if (!ok && k === 0 && step.lines) {
+              const alt = step.lines.find((L) => L[0] === uci);
+              if (alt) { line = alt; ok = true; }
+            }
+            if (!ok && step.accept === 'engine' && k === 0) {
+              busy = true;
+              fb.className = 'fb'; fb.textContent = 'Comprobando…';
+              ok = await engineAccepts(chess.fen(), test.fen());
+              busy = false;
+              fb.textContent = '';
+              if (this.dead) return;
+              if (ok) {
+                this.board.setPosition(test.fen(), { lastMove: m });
+                this.board.setMarks({ [m.to]: 'ok' });
+                soundForMove(m, test);
+                good(step.success || '¡Bien! Esa también vale.');
+                k = line.length;
+                finish(tries === 0 ? 1 : 0.5);
+                return;
+              }
+            }
             if (!ok) {
               tries++;
               this.board.setPosition(test.fen(), { lastMove: m });
@@ -148,19 +185,19 @@ export class StepPlayer {
             this.board.setMarks({ [m.to]: 'ok' });
             soundForMove(m, chess);
             k++;
-            if (k < step.moves.length && !chess.isCheckmate()) {
+            if (k < line.length && !chess.isCheckmate()) {
               busy = true;
               await sleep(450);
               if (this.dead) return;
-              const r = tryMove(chess, step.moves[k]);
+              const r = tryMove(chess, line[k]);
               k++;
               busy = false;
               this.board.setPosition(chess.fen(), { lastMove: r, animate: r });
               this.board.setMarks({});
               if (r) soundForMove(r, chess);
-              if (k < step.moves.length) { fb.className = 'fb good'; fb.textContent = '✔ ¡Bien! Sigue.'; return; }
+              if (k < line.length) { fb.className = 'fb good'; fb.textContent = '✔ ¡Bien! Sigue.'; return; }
             }
-            k = step.moves.length;
+            k = line.length;
             good(step.success);
             finish(tries === 0 ? 1 : 0.5);
           };

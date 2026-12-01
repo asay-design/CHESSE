@@ -1,0 +1,175 @@
+// Unidades 3 y 4: Táctica básica y Mates básicos.
+// `puzzles` añade al mini-examen puzzles reales (Lichess, CC0) del tema y nivel indicados.
+
+export const TACTICA = {
+  id: 'tactica',
+  title: 'Táctica básica',
+  desc: 'Piezas colgadas, ataque doble, clavada, descubierta y enfilada.',
+  icon: 'zap',
+  examSize: 10,
+  examPass: 8,
+  examPuzzles: { themes: ['hangingPiece', 'fork', 'pin', 'discoveredAttack', 'skewer'], max: 1100, count: 4 },
+  lessons: [
+    {
+      id: 'colgadas',
+      title: 'Piezas colgadas',
+      desc: 'Captura gratis y no regales nada.',
+      puzzles: { themes: ['hangingPiece'], max: 900, count: 2 },
+      practiceTheme: 'hangingPiece',
+      steps: [
+        { type: 'info', fen: '6k1/5ppp/2n5/3b4/8/5N2/5PPP/3R2K1 w - - 0 1', text: 'La táctica más común en partidas de principiantes: **piezas sin defensa**.\n\nAntes de cada jugada hazte dos preguntas:\n1. ¿Qué ha dejado **el rival** sin defender?\n2. ¿Qué dejo **yo** sin defender si muevo?' },
+        { type: 'square', fen: '6k1/5ppp/2n5/3b4/8/5N2/5PPP/3R2K1 w - - 0 1', answer: ['d5'], text: 'Una pieza negra está **atacada y sin defensa**. Tócala.', hint: 'Sigue la columna de la torre.' },
+        { type: 'move', fen: '6k1/5ppp/2n5/3b4/8/5N2/5PPP/3R2K1 w - - 0 1', moves: ['d1d5'], text: 'Captúrala.' },
+        { type: 'info', fen: '4k3/pp3ppp/8/4p3/5B2/8/PP3PPP/4K3 w - - 0 1', arrows: [['e5', 'f4', 'var(--coral)']], text: 'Ahora al revés: el peón de e5 **ataca tu alfil**. Cuando atacan una pieza tuya tienes que reaccionar: apartarla, defenderla… o, mejor aún, capturar algo.' },
+        { type: 'move', fen: '4k3/pp3ppp/8/4p3/5B2/8/PP3PPP/4K3 w - - 0 1', moves: ['f4e5'], accept: 'engine', text: 'Pon el alfil a salvo. (Pista: hay una jugada que además gana un peón.)', success: '¡Bien! El alfil está a salvo.' },
+      ],
+      test: [
+        { type: 'square', fen: '4k3/8/3p4/1q2n3/8/8/8/1R2K3 w - - 0 1', answer: ['b5'], text: 'Toca la pieza negra **colgada**.' },
+        { type: 'move', fen: '4k3/8/3p4/4b3/8/8/1n6/2B1RK2 w - - 0 1', moves: ['c1b2'], text: 'Captura la pieza que está **sin defensa** (cuidado con la otra captura).', hint: 'El alfil de e5 está defendido por un peón.' },
+        { type: 'quiz', fen: '4k3/8/8/3p4/4N3/8/3P4/4K3 w - - 0 1', text: '¿Está en peligro el caballo blanco de e4?', options: ['Sí: el peón de d5 lo ataca y nadie lo defiende', 'No'], answer: 0 },
+        { type: 'square', fen: 'r3k3/p4ppp/2n5/8/3N4/8/PP3PPP/4K2R w - - 0 1', answer: ['c6'], text: 'Toca la pieza negra que puedes capturar **gratis**.' },
+      ],
+    },
+    {
+      id: 'horquilla',
+      title: 'Ataque doble',
+      desc: 'Atacar dos cosas a la vez.',
+      puzzles: { themes: ['fork'], max: 1000, count: 2 },
+      practiceTheme: 'fork',
+      steps: [
+        { type: 'info', fen: 'r3k3/2N5/8/8/8/8/8/4K3 b - - 0 1', arrows: [['c7', 'e8', 'var(--coral)'], ['c7', 'a8', 'var(--coral)']], text: 'Un **ataque doble** (o "horquilla") es una jugada que ataca **dos piezas a la vez**. El rival solo puede salvar una.\n\nEl caballo es el rey de las horquillas: aquí ataca al rey y a la torre.' },
+        { type: 'move', fen: '3q3k/6pp/8/4N3/8/8/8/6K1 w - - 0 1', moves: ['e5f7', 'h8g8', 'f7d8'], text: 'Haz un ataque doble con el caballo al rey y a la dama… y luego cobra.', hint: 'Busca una casilla desde la que el caballo dé jaque y ataque a la dama.', success: '¡Dama ganada!' },
+        { type: 'info', fen: '4k3/8/2r1n3/8/3P4/8/8/4K3 w - - 0 1', arrows: [['d4', 'd5']], text: 'Los **peones** también hacen ataques dobles: al avanzar, atacan las dos casillas en diagonal.' },
+        { type: 'move', demo: true, fen: '4k3/8/2r1n3/8/3P4/8/8/4K3 w - - 0 1', moves: ['d4d5'], text: 'Ataca a la vez la torre y el caballo con el peón.' },
+        { type: 'move', fen: 'r3k3/5ppp/8/8/8/8/5PPP/1Q2K3 w - - 0 1', moves: ['b1e4'], text: 'La **dama** ataca en ocho direcciones: es perfecta para horquillas. Da jaque y ataca la torre a la vez (sin que la torre pueda capturarte).', hint: 'Una columna hacia el rey y una diagonal hacia la torre.' },
+      ],
+      test: [
+        { type: 'move', fen: 'r3k3/7p/8/3N4/8/8/PP6/4K3 w - - 0 1', moves: ['d5c7'], text: 'Ataque doble: rey y torre.' },
+        { type: 'move', fen: '2q3k1/5ppp/8/3N4/8/8/5PPP/6K1 w - - 0 1', moves: ['d5e7'], text: 'Ataque doble: rey y dama.' },
+        { type: 'move', fen: '4k3/8/8/1r1n4/8/2P5/8/4K3 w - - 0 1', moves: ['c3c4'], text: 'Ataque doble con el peón.' },
+        { type: 'quiz', text: '¿Qué es un ataque doble?', options: ['Atacar dos piezas a la vez con una jugada', 'Mover dos piezas en la misma jugada', 'Dar dos jaques seguidos'], answer: 0 },
+      ],
+    },
+    {
+      id: 'clavada',
+      title: 'La clavada',
+      desc: 'Piezas que no se pueden mover.',
+      puzzles: { themes: ['pin'], max: 1100, count: 2 },
+      practiceTheme: 'pin',
+      steps: [
+        { type: 'info', fen: '4k3/8/2n5/1B6/8/8/8/4K3 b - - 0 1', arrows: [['b5', 'e8', 'var(--coral)']], text: 'Una pieza está **clavada** cuando no puede moverse porque dejaría al descubierto algo más valioso detrás.\n\nAquí el caballo **no puede moverse**: dejaría a su rey en jaque. Es una **clavada absoluta**.' },
+        { type: 'quiz', fen: '4k3/8/2n5/1B6/8/8/8/4K3 b - - 0 1', text: 'Juegan las negras. ¿Puede moverse el caballo de c6?', options: ['Sí', 'No: dejaría a su rey en jaque'], answer: 1 },
+        { type: 'move', fen: '4k3/8/2n5/1B6/3P4/8/8/4K3 w - - 0 1', moves: ['d4d5'], text: 'Una pieza clavada es un blanco fácil: **atácala** con algo que valga menos. Ataca el caballo con el peón.', success: 'El caballo no puede escapar: lo vas a ganar.' },
+        { type: 'info', fen: '3qk3/8/5n2/6B1/8/8/8/4K3 b - - 0 1', arrows: [['g5', 'd8', 'var(--coral)']], text: 'Si detrás hay una dama (y no el rey), la pieza **sí puede** moverse, pero perdería la dama. Es una **clavada relativa**.' },
+        { type: 'move', demo: true, fen: '3qk3/8/5n2/8/8/8/8/2B1K3 w - - 0 1', moves: ['c1g5'], text: 'Clava el caballo contra la dama.' },
+      ],
+      test: [
+        { type: 'square', fen: '4k3/8/1n2b3/8/8/8/8/4RK2 w - - 0 1', answer: ['e6'], text: 'Toca la pieza negra **clavada**.' },
+        { type: 'move', fen: '4k3/8/8/4n3/8/8/8/R5K1 w - - 0 1', moves: ['a1e1'], text: 'Clava el caballo contra su rey.' },
+        { type: 'move', fen: '4k3/3n4/8/1B2P3/8/8/8/4K3 w - - 0 1', moves: ['e5e6'], text: 'El caballo de d7 está clavado. Atácalo con el peón (sin romper tú la clavada).' },
+        { type: 'quiz', text: 'Si la pieza de detrás es el rey, la clavada es…', options: ['Absoluta: la pieza no puede moverse', 'Relativa: puede moverse pero pierdes material'], answer: 0 },
+      ],
+    },
+    {
+      id: 'descubierta',
+      title: 'Descubierta y enfilada',
+      desc: 'Ataques escondidos y piezas en fila.',
+      puzzles: { themes: ['discoveredAttack', 'skewer'], max: 1100, count: 2 },
+      practiceTheme: 'discoveredAttack',
+      steps: [
+        { type: 'info', fen: 'q3k3/8/8/8/4B3/8/8/4R1K1 w - - 0 1', arrows: [['e1', 'e8', 'var(--coral)']], text: '**Ataque a la descubierta**: una pieza tapa a otra. Al moverla, la de detrás ataca… y la que se mueve puede atacar otra cosa. ¡Dos ataques en una jugada!\n\nSi la de detrás da jaque, es un **jaque a la descubierta**.' },
+        { type: 'move', fen: 'q3k3/8/8/8/4B3/8/8/4R1K1 w - - 0 1', moves: ['e4a8'], text: 'Mueve el alfil para que la torre dé jaque… y captura la dama a la vez.', success: '¡Jaque a la descubierta y dama ganada!' },
+        { type: 'info', fen: '1q6/8/8/4k3/8/8/7B/7K b - - 0 1', arrows: [['h2', 'b8', 'var(--coral)']], text: '**Enfilada**: atacas una pieza valiosa que tiene otra detrás. Cuando la primera se aparta, capturas la segunda.\n\nAquí el rey está en jaque; al apartarse, el alfil se come la dama.' },
+        { type: 'move', fen: '1q6/8/8/4k3/8/8/8/6BK w - - 0 1', moves: ['g1h2'], text: 'Haz la enfilada: jaque al rey con la dama detrás.' },
+      ],
+      test: [
+        { type: 'move', fen: '4k3/7r/8/8/4B3/8/8/4R1K1 w - - 0 1', moves: ['e4h7'], text: 'Jaque a la descubierta: captura algo y da jaque a la vez.' },
+        { type: 'square', fen: '4k3/8/8/8/4N3/8/8/4R1K1 w - - 0 1', answer: ['e4'], text: '¿Qué pieza blanca daría **jaque a la descubierta** si se moviera? Tócala.' },
+        { type: 'move', fen: '8/8/8/8/3k3q/8/8/R5K1 w - - 0 1', moves: ['a1a4'], text: 'Haz una enfilada con la torre.' },
+        { type: 'quiz', text: 'En una enfilada…', options: ['Atacas una pieza valiosa y capturas la que está detrás', 'Clavas una pieza contra su rey', 'Atacas dos piezas en direcciones distintas'], answer: 0 },
+      ],
+    },
+  ],
+};
+
+export const MATES = {
+  id: 'mates',
+  title: 'Mates básicos',
+  desc: 'Patrones de mate que hay que reconocer al instante.',
+  icon: 'target',
+  examSize: 10,
+  examPass: 8,
+  examPuzzles: { themes: ['mateIn1', 'backRankMate', 'mateIn2'], max: 1100, count: 4 },
+  lessons: [
+    {
+      id: 'pasillo',
+      title: 'Mate del pasillo',
+      desc: 'El rey encerrado por sus propios peones.',
+      puzzles: { themes: ['backRankMate'], max: 1100, count: 2, maxMoves: 2 },
+      practiceTheme: 'backRankMate',
+      steps: [
+        { type: 'info', fen: '3R2k1/5ppp/8/8/8/8/5PPP/6K1 b - - 1 1', arrows: [['d8', 'g8', 'var(--coral)']], text: 'El **mate del pasillo**: el rey está en la última fila, encerrado por sus propios peones, y una torre o dama le da jaque por esa fila.' },
+        { type: 'move', fen: '6k1/5ppp/8/8/8/8/5PPP/1Q4K1 w - - 0 1', moves: ['b1b8'], text: 'Da mate del pasillo con la dama.' },
+        { type: 'move', fen: '2r3k1/5ppp/1Q6/8/8/8/5PPP/3R2K1 w - - 0 1', moves: ['d1d8', 'c8d8', 'b6d8'], lines: [['b6d8', 'c8d8', 'd1d8']], text: 'La torre negra defiende la última fila. **Ofrece tu torre** para desviarla y da mate después.', hint: 'Empieza con un jaque en d8.', success: '¡Mate en dos! Sacrificaste la torre para eliminar al defensor.' },
+        { type: 'info', fen: '6k1/5pp1/7p/8/8/7P/5PP1/6K1 w - - 0 1', text: '**Cómo evitarlo:** cuando las torres y damas empiecen a moverse, abre una "salida" para tu rey moviendo un peón (h3 o h6). Así el rey ya no queda encerrado.' },
+      ],
+      test: [
+        { type: 'move', fen: '6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1', moves: ['e1e8'], text: 'Da jaque mate en una jugada.' },
+        { type: 'quiz', text: '¿Cómo se evita el mate del pasillo?', options: ['Abriendo una salida al rey con un peón (h3/h6)', 'Sacando la dama pronto', 'Enrocando largo'], answer: 0 },
+        { type: 'move', fen: '3r2k1/5ppp/8/8/8/8/4RPPP/4R1K1 w - - 0 1', moves: ['e2e8', 'd8e8', 'e1e8'], text: 'Mate en dos: elimina al defensor de la última fila.', hint: 'Ofrece una torre en e8.' },
+      ],
+    },
+    {
+      id: 'mate-dama',
+      title: 'Mates con la dama',
+      desc: 'El beso de la muerte y el mate con rey y dama.',
+      puzzles: { themes: ['mateIn1'], max: 800, count: 2, maxMoves: 2 },
+      practiceTheme: 'mateIn1',
+      steps: [
+        { type: 'info', fen: '6k1/5pQp/6pB/8/8/8/5PPP/6K1 b - - 0 1', text: 'El **beso de la muerte**: la dama se pone **pegada al rey** y **defendida** por otra pieza. El rey no puede capturarla y no tiene adónde ir.' },
+        { type: 'move', fen: '6k1/5p1p/6pB/8/3Q4/8/5PPP/6K1 w - - 0 1', moves: ['d4g7'], text: 'Da mate con la dama, defendida por el alfil.' },
+        { type: 'info', fen: 'k7/2Q5/1K6/8/8/8/8/8 b - - 0 1', text: 'Con **rey y dama** contra rey solo siempre se gana… si no ahogas. Aquí las negras **no están en jaque** y no tienen jugadas: ¡ahogado, tablas!\n\nAntes de cada jugada de dama, comprueba que el rey rival tiene alguna jugada o que le das jaque.' },
+        { type: 'move', fen: 'k7/8/1K6/8/8/8/8/2Q5 w - - 0 1', moves: ['c1c8'], text: 'Da jaque mate (sin ahogar).' },
+      ],
+      test: [
+        { type: 'move', fen: '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1', moves: ['f7g7'], text: 'Da jaque mate en una jugada.', hint: 'La dama, pegada al rey y defendida por tu rey.' },
+        { type: 'quiz', fen: 'k7/2Q5/1K6/8/8/8/8/8 b - - 0 1', text: 'Juegan las negras. ¿Qué ha pasado?', options: ['Jaque mate', 'Jaque (pueden escapar)', 'Ahogado'], answer: 2 },
+        { type: 'move', fen: '3k4/8/3K4/8/8/8/8/7Q w - - 0 1', moves: ['h1h8'], text: 'Da jaque mate en una jugada.' },
+      ],
+    },
+    {
+      id: 'pastor',
+      title: 'El mate del pastor',
+      desc: 'El mate más famoso… y cómo no caer en él.',
+      puzzles: { themes: ['attackingF2F7'], max: 1000, count: 2 },
+      practiceTheme: 'attackingF2F7',
+      steps: [
+        { type: 'info', fen: 'r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4', arrows: [['c4', 'f7']], text: 'El **mate del pastor**: 1.e4 e5 2.Ac4 Cc6 3.Dh5 Cf6?? 4.Dxf7#.\n\nLa dama y el alfil atacan **f7**, la casilla más débil de las negras al principio: solo la defiende el rey.' },
+        { type: 'move', fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', moves: ['h5f7'], text: 'Las negras acaban de jugar 3…Cf6?? Da el mate.' },
+        { type: 'info', fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3', arrows: [['h5', 'f7', 'var(--coral)'], ['c4', 'f7', 'var(--coral)']], text: 'Ahora juegas tú con negras. La dama y el alfil apuntan a f7 y amenazan mate.\n\nDefensas buenas: **…g6** (ataca a la dama y tapa la diagonal), **…De7** o **…Df6**.' },
+        { type: 'move', fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3', moves: ['g7g6'], accept: 'engine', text: 'Defiéndete del mate.', success: '¡Bien defendido! Ahora la dama blanca tendrá que perder tiempo.' },
+      ],
+      test: [
+        { type: 'move', fen: 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 4 4', moves: ['f3f7'], text: 'Da jaque mate en una jugada.' },
+        { type: 'quiz', text: '¿Qué casilla ataca el mate del pastor?', options: ['f7 (o f2 si atacan las negras)', 'e5', 'd4'], answer: 0 },
+        { type: 'move', fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR b KQkq - 3 3', moves: ['g8f6'], accept: 'engine', text: 'Juegas con negras. Las blancas amenazan Dxf7#. Defiéndete.', hint: 'Pon una pieza que tape o defienda f7… o que tape la columna de la dama.' },
+      ],
+    },
+    {
+      id: 'mate-en-2',
+      title: 'Mate en dos',
+      desc: 'Jugadas forzantes: jaques que llevan al mate.',
+      puzzles: { themes: ['mateIn2'], max: 1100, count: 3, maxMoves: 4 },
+      practiceTheme: 'mateIn2',
+      steps: [
+        { type: 'info', fen: '6k1/8/8/8/8/8/R7/1R4K1 w - - 0 1', text: 'Para encontrar mates más largos, mira primero las **jugadas forzantes**: **jaques**, **capturas** y **amenazas**. El rival tiene pocas respuestas y puedes calcularlas.' },
+        { type: 'move', fen: '6k1/8/8/8/8/8/R7/1R4K1 w - - 0 1', moves: ['a2a7', 'g8f8', 'b1b8'], lines: [['b1b7', 'g8f8', 'a2a8']], text: 'La **escalera**: con dos torres, una corta el paso al rey y la otra da mate. Mate en dos.', hint: 'Primero lleva una torre a la séptima fila.' },
+        { type: 'move', fen: '2r3k1/5ppp/8/8/8/8/3Q1PPP/3R2K1 w - - 0 1', moves: ['d2d8', 'c8d8', 'd1d8'], text: 'Mate en dos: sacrifica la dama para desviar a la torre defensora.', hint: 'Jaque en d8.' },
+      ],
+      test: [
+        { type: 'quiz', text: '¿Qué jugadas hay que mirar primero para encontrar un mate?', options: ['Jaques, capturas y amenazas', 'Jugadas de peón', 'Jugadas del rey'], answer: 0 },
+        { type: 'move', fen: '7k/8/8/8/8/8/1R6/R5K1 w - - 0 1', moves: ['b2b7', 'h8g8', 'a1a8'], lines: [['a1a7', 'h8g8', 'b2b8']], text: 'Mate en dos con la escalera.' },
+      ],
+    },
+  ],
+};

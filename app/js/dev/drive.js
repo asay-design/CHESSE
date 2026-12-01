@@ -37,9 +37,11 @@ export async function drive({ max = 40, wrongFirst = false, extraPool = [] } = {
       if (e) { log.push('start: ' + (document.querySelector('.stitle')?.textContent || '')); e.click(); continue; }
       log.push('no step'); break;
     }
-    const here = piecesOnBoard();
-    const cands = pool.filter((s) => rich(s.text) === st.innerHTML);
-    const step = cands.find((s) => !s.fen || fenSquares(s.fen) === here) || cands[0];
+    const step = document.querySelector('.lesson-panel').__step || (() => {
+      const here = piecesOnBoard();
+      const cands = pool.filter((s) => rich(s.text) === st.innerHTML);
+      return cands.find((s) => !s.fen || fenSquares(s.fen) === here) || cands[0];
+    })();
     if (!step) { log.push('unknown: ' + st.textContent.slice(0, 60)); break; }
     log.push(step.type + ': ' + st.textContent.slice(0, 50));
     if (step.type === 'info') { btn('Siguiente').click(); continue; }

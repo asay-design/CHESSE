@@ -87,7 +87,7 @@ export const PIEZAS = {
         { type: 'stars', fen: '8/8/8/8/8/8/8/1N6 w - - 0 1', stars: ['c3', 'd5', 'f6', 'h7'], text: 'Recoge las estrellas con el caballo.' },
         { type: 'stars', fen: '8/8/8/8/3N4/8/8/8 w - - 0 1', stars: ['e6', 'g5', 'h7'], text: 'Otra vez: recoge las estrellas.' },
         { type: 'move', fen: '8/8/8/8/8/5q2/5PPP/6N1 w - - 0 1', moves: ['g1f3'], text: 'El caballo salta por encima de sus peones. Captura la dama.' },
-        { type: 'move', fen: 'r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1', moves: ['b5c7'], text: 'Un adelanto de táctica: lleva el caballo a una casilla desde la que ataque **a la vez** al rey y a la torre. Es un **ataque doble**.', success: '¡Eso es un ataque doble! El rey tiene que apartarse y la torre cae.' },
+        { type: 'move', fen: 'r3k3/7p/8/1N6/8/8/PP6/4K3 w - - 0 1', moves: ['b5c7'], text: 'Un adelanto de táctica: lleva el caballo a una casilla desde la que ataque **a la vez** al rey y a la torre. Es un **ataque doble**.', success: '¡Eso es un ataque doble! El rey tiene que apartarse y la torre cae.' },
       ],
       test: [
         { type: 'square', fen: '8/8/8/8/4N3/8/8/8 w - - 0 1', answer: ['c3', 'c5', 'd2', 'd6', 'f2', 'f6', 'g3', 'g5'], any: true, text: 'Toca una casilla a la que pueda saltar el caballo.' },

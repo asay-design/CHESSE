@@ -1,9 +1,31 @@
 // Registro del curso: unidades en orden. Cada unidad:
 // { id, title, desc, icon, lessons:[{id,title,desc,steps,test}], examSize, examPass,
-//   examExtra?: async (n) => [preguntas extra (p. ej. puzzles)] }
+//   examPuzzles?: {themes, max, count} }  (lecciones: puzzles?, practiceTheme?)
 import { PIEZAS, REGLAS } from './content/fundamentos.js';
+import { TACTICA, MATES } from './content/tactica.js';
+import { Chess, tryMove } from '../util.js';
+import { loadPuzzles } from '../puzzles.js';
 
-export const UNITS = [PIEZAS, REGLAS];
+export const UNITS = [PIEZAS, REGLAS, TACTICA, MATES];
+
+/** Convierte un puzzle de Lichess en un paso 'move' (el primer movimiento es del rival). */
+export function puzzleToStep(p) {
+  const c = new Chess(p.fen);
+  const m = tryMove(c, p.moves[0]);
+  const side = c.turn() === 'w' ? 'blancas' : 'negras';
+  return {
+    type: 'move', fen: c.fen(), last: { from: m.from, to: m.to }, moves: p.moves.slice(1), puzzleId: p.id,
+    text: `Puzzle real (${p.rating}). Juegan las **${side}**: encuentra la mejor jugada.`,
+  };
+}
+
+/** Puzzles de la base por tema y nivel, convertidos en preguntas. */
+export async function puzzleQuestions({ themes, min = 0, max = 1100, count = 2, maxMoves = 4 } = {}) {
+  if (!count) return [];
+  const db = await loadPuzzles();
+  const pool = db.list.filter((p) => p.rating >= min && p.rating <= max && p.moves.length <= maxMoves && themes.some((t) => p.themes.includes(t)));
+  return shuffle(pool).slice(0, count).map(puzzleToStep);
+}
 
 export function allLessons() {
   return UNITS.flatMap((u) => u.lessons.map((l) => ({ ...l, unit: u })));
