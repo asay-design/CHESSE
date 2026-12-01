@@ -7,6 +7,7 @@ import { viewGames } from './views/games.js';
 import { viewSettings } from './views/settings.js';
 import { viewLearn, viewLesson, viewExam, viewReview, viewPlacement } from './views/learn.js';
 import { dueLessonReviews } from './learn/progress.js';
+import { viewOpenings, viewTrain, dueLines } from './views/openings.js';
 import { reviewCount } from './puzzles.js';
 import { svgIcon } from './icons.js';
 
@@ -22,7 +23,7 @@ async function route() {
   const [path, query] = hash.split('?');
   const params = new URLSearchParams(query || '');
   const seg = path.split('/').filter(Boolean);
-  $$('nav a').forEach((a) => a.classList.toggle('on', a.dataset.sec === seg[0] || (seg[0] === 'analysis' && a.dataset.sec === 'games')));
+  $$('nav a').forEach((a) => a.classList.toggle('on', a.dataset.sec === seg[0] || (seg[0] === 'analysis' && a.dataset.sec === 'games') || (seg[0] === 'openings' && a.dataset.sec === 'learn')));
   main.replaceChildren();
   window.scrollTo(0, 0);
   try {
@@ -34,6 +35,7 @@ async function route() {
         else if (seg[1] === 'placement') cleanup = await viewPlacement(main);
         else cleanup = await viewLearn(main);
         break;
+      case 'openings': cleanup = seg[1] ? await viewTrain(main, seg[1], seg[2]) : await viewOpenings(main); break;
       case 'play': cleanup = await viewPlay(main); break;
       case 'analysis': cleanup = await viewAnalysis(main, seg[1]); break;
       case 'puzzles': cleanup = seg[1] === 'play' ? await viewPuzzlePlay(main, params) : await viewPuzzlesHome(main); break;
@@ -62,7 +64,7 @@ async function updateBadge() {
   const b = $('#review-badge');
   b.textContent = due || '';
   b.hidden = !due;
-  const l = (await dueLessonReviews()).length;
+  const l = (await dueLessonReviews()).length + (await dueLines()).length;
   const lb = $('#learn-badge');
   lb.textContent = l || '';
   lb.hidden = !l;

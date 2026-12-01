@@ -3,6 +3,7 @@
 Ajedrez personal, gratuito y **sin conexión**, para el ordenador y el móvil Android:
 
 - **Aprende desde cero** con una ruta por unidades: lecciones interactivas cortas (explicación, "recoge las estrellas", haz la jugada, preguntas), un **mini-examen** al final de cada lección (de 1 a 3 estrellas; con un 70 % se desbloquea la siguiente), un **examen por unidad**, **repasos espaciados** a los 3, 7 y 30 días y una **prueba de nivel** para saltarte lo que ya sabes.
+- **Aperturas**: repertorio de **Escocesa** con blancas y **Caro-Kann** con negras (9 líneas comentadas jugada a jugada). Se aprenden en el curso y se repasan en el **entrenador de repertorio**, al estilo Chessable: primero con flechas y explicaciones, luego de memoria con repetición espaciada (1, 3, 7, 14, 30 y 60 días). Al terminar una línea puedes jugarla contra el bot desde esa posición.
 - **Juega contra un bot** de 12 niveles (de ~400 a 3000+ Elo), con tiempo infinito o reloj (incluido uno personalizado), velocidad de respuesta ajustable (al instante, fija o "humana" variable), deshacer y guardado automático.
 - **Análisis post-partida** al estilo de chess.com: precisión, gráfica de evaluación, jugadas clasificadas (brillante, mejor, imprecisión, error grave…), momentos clave y botón **Reintentar**.
 - **Profesor local**: explica cada jugada en español ("deja el alfil de c4 sin defensa…", "había mate en 2…", "era un ataque doble…") y te recomienda qué temas practicar. **No usa ninguna IA ni internet**: todo sale de Stockfish y de reglas de ajedrez.

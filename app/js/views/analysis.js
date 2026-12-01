@@ -1,5 +1,5 @@
 // Pantalla de análisis post-partida.
-import { Chess, h, tryMove, winPct, evalToCp, formatEval, uciToMove, uciLineToSan, soundForMove, playSound } from '../util.js';
+import { Chess, h, moveRows, plyLabel, tryMove, winPct, evalToCp, formatEval, uciToMove, uciLineToSan, soundForMove, playSound } from '../util.js';
 import { Board } from '../board.js';
 import { analysisEngine } from '../engine.js';
 import { analyseGame, replay, CLASSES } from '../analysis.js';
@@ -147,7 +147,7 @@ export async function viewAnalysis(root, id) {
       A.opening ? h('div', { class: 'muted' }, `${A.opening.eco} · ${A.opening.name}`) : '',
       h('div', { class: 'accrow' }, acc('w'), acc('b')),
       A.keyMoments.length ? h('div', { class: 'keym' }, h('span', { class: 'muted' }, 'Momentos clave: '),
-        ...A.keyMoments.map((k) => h('button', { class: 'chip c-' + k.cls, onclick: () => go(k.i + 1) }, `${Math.floor(k.i / 2) + 1}${k.color === 'w' ? '.' : '…'} ${fmtSan(A.moves[k.i].san)}`))) : '',
+        ...A.keyMoments.map((k) => h('button', { class: 'chip c-' + k.cls, onclick: () => go(k.i + 1) }, `${plyLabel(game.startFen, k.i)} ${fmtSan(A.moves[k.i].san)}`))) : '',
     );
   }
 
@@ -161,7 +161,7 @@ export async function viewAnalysis(root, id) {
     }
     const info = A.moves[idx - 1];
     const who = user ? (info.color === user ? 'Tu jugada' : 'Jugada del rival') : (info.color === 'w' ? 'Blancas' : 'Negras');
-    const num = Math.floor((idx - 1) / 2) + 1 + (info.color === 'w' ? '. ' : '… ');
+    const num = plyLabel(game.startFen, idx - 1) + ' ';
     coach.replaceChildren(
       h('div', { class: 'coach-title' }, badge(info.cls), ` ${who}: ${num}${fmtSan(info.san)} — ${CLASSES[info.cls].label}`),
       h('p', {}, info.comment),
@@ -172,13 +172,13 @@ export async function viewAnalysis(root, id) {
 
   function renderMoves() {
     const rows = [];
-    for (let i = 0; i < moves.length; i += 2) {
+    for (const r of moveRows(game.startFen, moves.length)) {
       const cell = (j) => {
-        if (j >= moves.length) return h('span', { class: 'mv' });
+        if (j == null || j >= moves.length) return h('span', { class: 'mv' }, j == null && r.w == null ? '…' : '');
         const info = A?.moves[j];
         return h('span', { class: 'mv' + (idx === j + 1 && mode === 'main' ? ' cur' : ''), onclick: () => go(j + 1) }, fmtSan(moves[j].san), ' ', info ? badge(info.cls) : '');
       };
-      rows.push(h('div', { class: 'mrow' }, h('span', { class: 'num' }, i / 2 + 1 + '.'), cell(i), cell(i + 1)));
+      rows.push(h('div', { class: 'mrow' }, h('span', { class: 'num' }, r.num + '.'), cell(r.w), cell(r.b)));
     }
     movesEl.replaceChildren(...rows);
     const cur = movesEl.querySelector('.cur');

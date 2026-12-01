@@ -328,3 +328,9 @@ label.check input { width: 20px; height: 20px; accent-color: var(--yellow); }
 button.toggle.on { border-color: var(--yellow); color: var(--yellow); }
 button[disabled] { opacity: .45; cursor: default; }
 .side-col .coach { margin-bottom: 10px; }
+
+/* ---------- repertorio ---------- */
+.rep .lnode .button, .rep .lnode button { padding: 6px 9px; }
+.lnode.line-due .lcircle { background: var(--yellow); border-color: var(--yellow); color: var(--yellow-ink); }
+.lnode.line-ok .lcircle { background: var(--teal); border-color: var(--teal); color: var(--bg); }
+.lesson-panel p { margin: 8px 0 0; }

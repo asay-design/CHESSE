@@ -222,3 +222,26 @@ export function soundForMove(m, chess) {
   if (chess.inCheck()) return playSound('check');
   playSound(m.captured ? 'capture' : 'move');
 }
+
+/** Filas de la lista de jugadas respetando el número y el turno de la posición inicial. */
+export function moveRows(startFen, n) {
+  const parts = (startFen || '8/8/8/8/8/8/8/8 w - - 0 1').split(' ');
+  let num = +parts[5] || 1;
+  let turn = parts[1] || 'w';
+  const rows = [];
+  let row = null;
+  for (let i = 0; i < n; i++) {
+    if (turn === 'w' || !row) { row = { num, w: null, b: null }; rows.push(row); }
+    if (turn === 'w') row.w = i; else { row.b = i; num++; }
+    turn = turn === 'w' ? 'b' : 'w';
+  }
+  return rows;
+}
+
+/** "6." o "6…" para la jugada i (0 = primera) desde la posición inicial. */
+export function plyLabel(startFen, i) {
+  const parts = (startFen || '8/8/8/8/8/8/8/8 w - - 0 1').split(' ');
+  const off = parts[1] === 'b' ? 1 : 0;
+  const k = i + off;
+  return `${(+parts[5] || 1) + Math.floor(k / 2)}${k % 2 === 0 ? '.' : '…'}`;
+}

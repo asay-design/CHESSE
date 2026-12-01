@@ -87,7 +87,7 @@ export async function validateWithEngine(units = UNITS, { depth = 14 } = {}) {
   const out = [];
   for (const u of units) for (const l of u.lessons) for (const [kind, list] of [['paso', l.steps], ['test', l.test]]) {
     for (const [i, s] of list.entries()) {
-      if (s.type !== 'move' || s.accept === 'engine' || s.demo) continue;
+      if (s.type !== 'move' || s.accept === 'engine' || s.demo || s.repertoire) continue;
       if (u.id === 'piezas' || u.id === 'reglas') continue; // ejercicios de reglas, no de calidad
       const where = `${l.id} ${kind} ${i + 1}`;
       const c = new Chess(s.fen, { skipValidation: true });

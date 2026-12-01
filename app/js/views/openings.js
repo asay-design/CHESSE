@@ -1,0 +1,191 @@
+// Entrenador de repertorio (estilo Chessable): aprende cada línea con flechas
+// y explicaciones, repásala de memoria con repetición espaciada y juega desde
+// el final de la línea contra el bot.
+import { Chess, h, tryMove, playSound, soundForMove, uid } from '../util.js';
+import { Board } from '../board.js';
+import { icon } from '../icons.js';
+import { rich } from '../learn/player.js';
+import { REPERTOIRE, findLine } from '../learn/content/aperturas.js';
+import { store, settings } from '../store.js';
+import { addActivity } from '../learn/progress.js';
+import { san as fmtSan } from '../notation.js';
+
+const KEY = 'openings:state';
+const DAY = 86400000;
+const BOXES = [1, 3, 7, 14, 30, 60];
+
+async function getState() { return (await store.get(KEY)) || { lines: {} }; }
+async function saveState(s) { await store.set(KEY, s); }
+
+export async function dueLines() {
+  const s = await getState();
+  const now = Date.now();
+  return Object.entries(s.lines).filter(([, v]) => v.learned && v.due <= now).map(([id]) => id);
+}
+
+function lineStatus(st, id) {
+  const v = st.lines[id];
+  if (!v?.learned) return { label: 'Nueva', cls: 'new' };
+  if (v.due <= Date.now()) return { label: 'Toca repasar', cls: 'due' };
+  const days = Math.ceil((v.due - Date.now()) / DAY);
+  return { label: `Repaso en ${days} ${days === 1 ? 'día' : 'días'}`, cls: 'ok' };
+}
+
+// ---------------------------------------------------------------- portada
+export async function viewOpenings(root) {
+  const st = await getState();
+  const cards = Object.values(REPERTOIRE).map((rep) => {
+    const learned = rep.lines.filter((l) => st.lines[l.id]?.learned).length;
+    const due = rep.lines.filter((l) => lineStatus(st, l.id).cls === 'due');
+    const next = rep.lines.find((l) => !st.lines[l.id]?.learned);
+    return h('div', { class: 'card rep' },
+      h('div', { class: 'unit-head' },
+        h('span', { class: 'unit-ic' }, icon('book')),
+        h('div', { class: 'grow' }, h('div', { class: 'muted small' }, rep.color === 'w' ? 'Con blancas' : 'Con negras'), h('h3', {}, rep.name), h('div', { class: 'muted small' }, rep.desc)),
+        h('span', { class: 'muted small' }, `${learned}/${rep.lines.length}`)),
+      h('div', { class: 'meter' }, h('span', { style: { width: Math.round((100 * learned) / rep.lines.length) + '%' } })),
+      h('div', { class: 'actions' },
+        next ? h('a', { class: 'button primary', href: `#/openings/learn/${next.id}` }, icon('plus'), 'Aprender: ' + next.name) : h('span', { class: 'hl' }, icon('trophy'), ' Todas las líneas aprendidas'),
+        due.length ? h('a', { class: 'button', href: `#/openings/review/${rep.id}` }, icon('repeat'), 'Repasar', h('b', { class: 'pill' }, due.length)) : ''),
+      h('div', { class: 'lnodes' }, ...rep.lines.map((l) => {
+        const s = lineStatus(st, l.id);
+        return h('div', { class: 'lnode line-' + s.cls },
+          h('span', { class: 'lcircle' }, s.cls === 'new' ? icon('plus') : s.cls === 'due' ? icon('repeat') : icon('check')),
+          h('span', { class: 'ltext' }, h('strong', {}, l.name), h('span', { class: 'muted small' }, s.label)),
+          h('a', { class: 'button', href: `#/openings/${st.lines[l.id]?.learned ? 'review' : 'learn'}/${l.id}`, title: 'Practicar' }, icon('target')),
+          h('button', { title: 'Jugar desde el final de la línea contra el bot', onclick: () => playFrom(l.id) }, icon('pawn')));
+      })));
+  });
+  root.replaceChildren(h('div', { class: 'learn' },
+    h('div', { class: 'card' }, h('h2', {}, icon('book'), 'Tu repertorio'),
+      h('p', { class: 'muted' }, 'Aprende cada línea una vez con ayuda; después repásala de memoria. Las líneas que fallas vuelven antes; las que dominas, cada vez más tarde.')),
+    ...cards));
+}
+
+/** Empieza una partida contra el bot desde el final de una línea. */
+export async function playFrom(lineId) {
+  const { rep, line } = findLine(lineId);
+  const startFen = line.plies.at(-1).fenAfter;
+  const level = settings.get('botLevel');
+  const g = {
+    id: uid(), level, botId: null, userColor: rep.color, time: 'inf', moves: [], startedAt: Date.now(), undos: 0, hints: 0, coachSaves: 0,
+    coach: settings.get('coach') === 'on', tc: null, clocks: null, inc: 0, startFen, opening: line.name,
+  };
+  await store.set('current', g);
+  location.hash = '#/play';
+}
+
+// ---------------------------------------------------------------- sesión
+export async function viewTrain(root, mode, id) {
+  let lines;
+  if (mode === 'review' && REPERTOIRE[id]) {
+    const due = new Set(await dueLines());
+    lines = REPERTOIRE[id].lines.filter((l) => due.has(l.id)).map((l) => l.id);
+    if (!lines.length) { location.hash = '#/openings'; return; }
+  } else lines = [id];
+  let alive = true;
+  const results = [];
+  (async () => {
+    for (const lid of lines) {
+      if (!alive) return;
+      const r = await trainLine(root, lid, mode === 'learn' ? 'learn' : 'review', () => alive);
+      if (!r) return;
+      results.push(r);
+    }
+    if (!alive) return;
+    const st = await getState();
+    const lines2 = results.map((r) => {
+      const v = (st.lines[r.id] ||= { box: 0, due: 0, learned: false });
+      if (mode === 'learn' && !v.learned) { v.learned = true; v.box = 0; v.due = Date.now() + DAY; }
+      else if (r.errors === 0) { v.box = Math.min(BOXES.length - 1, v.box + 1); v.due = Date.now() + BOXES[v.box] * DAY; }
+      else { v.box = 0; v.due = Date.now() + DAY; }
+      return `${r.errors === 0 ? '✔' : '✖'} **${findLine(r.id).line.name}**${r.errors ? ` · ${r.errors} ${r.errors === 1 ? 'fallo' : 'fallos'}` : ''} · vuelve en ${BOXES[v.box]} ${BOXES[v.box] === 1 ? 'día' : 'días'}`;
+    });
+    await saveState(st);
+    await addActivity('lessons', 10 * results.length);
+    const last = results.at(-1).id;
+    root.replaceChildren(h('div', { class: 'card result-card pass' },
+      h('div', { class: 'rc-icon' }, icon('book')),
+      h('h2', {}, mode === 'learn' ? 'Línea aprendida' : 'Repaso terminado'),
+      ...lines2.map((l) => h('p', { html: rich(l) })),
+      h('div', { class: 'actions center' },
+        h('button', { class: 'primary', onclick: () => playFrom(last) }, icon('pawn'), 'Jugar desde aquí'),
+        h('button', { onclick: () => viewTrain(root, 'review', last) }, icon('repeat'), 'Otra vez'),
+        h('a', { class: 'button', href: '#/openings' }, 'Repertorio'))));
+  })();
+  return () => { alive = false; };
+}
+
+function trainLine(root, lineId, mode, alive) {
+  const { rep, line } = findLine(lineId);
+  const wrap = h('div', { class: 'board-wrap' });
+  const panel = h('div', { class: 'lesson-panel card' });
+  const bar = h('div', { class: 'bar' });
+  root.replaceChildren(h('div', { class: 'session' },
+    h('div', { class: 'session-head' },
+      h('a', { class: 'button', href: '#/openings', title: 'Salir' }, icon('x')),
+      h('div', { class: 'grow' }, h('div', { class: 'stitle' }, `${rep.name} · ${line.name}${mode === 'learn' ? ' · aprender' : ' · repaso'}`), h('div', { class: 'progress' }, bar))),
+    h('div', { class: 'layout' }, h('div', { class: 'board-col' }, wrap), h('div', { class: 'side-col' }, panel))));
+  const chess = new Chess();
+  let expect = null;
+  let resolveMove = null;
+  const board = new Board(wrap, {
+    orientation: rep.color,
+    movable: () => (expect ? rep.color : null),
+    onMove: (from, to, promotion) => resolveMove?.({ from, to, promotion }),
+  });
+  board.setPosition(chess.fen());
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const say = (html) => { panel.innerHTML = html; };
+
+  return (async () => {
+    let errors = 0;
+    for (const p of line.plies) {
+      if (!alive()) return null;
+      bar.style.width = (100 * p.ply) / line.plies.length + '%';
+      if (p.color !== rep.color) {
+        await sleep(mode === 'learn' ? 700 : 450);
+        const m = tryMove(chess, p.uci);
+        board.setPosition(chess.fen(), { lastMove: m, animate: m });
+        soundForMove(m, chess);
+        say(rich(`**${fmtSan(p.san)}** · ${p.comment}`));
+        continue;
+      }
+      // tu jugada
+      const prev = panel.innerHTML;
+      const showArrow = mode === 'learn';
+      if (showArrow) {
+        board.setArrows([{ from: p.from, to: p.to, color: 'var(--good)' }]);
+        say(prev + `<p>${rich(`Juega **${fmtSan(p.san)}**: ${p.comment}`)}</p>`);
+      } else say(prev + '<p class="muted">¿Qué juegas aquí?</p>');
+      let tries = 0;
+      for (;;) {
+        expect = p;
+        const mv = await new Promise((r) => { resolveMove = r; });
+        expect = null;
+        if (!alive()) return null;
+        const test = new Chess(chess.fen());
+        const m = tryMove(test, mv);
+        if (!m) continue;
+        if (m.from + m.to + (m.promotion || '') === p.uci) break;
+        tries++;
+        playSound('bad');
+        board.setPosition(test.fen(), { lastMove: m });
+        await sleep(600);
+        board.setPosition(chess.fen(), { lastMove: chess.history({ verbose: true }).at(-1) || null });
+        board.setArrows([{ from: p.from, to: p.to, color: 'var(--good)' }]);
+        say(prev + `<p class="fb bad">${rich(`${fmtSan(m.san)} no es tu jugada. En tu repertorio aquí se juega **${fmtSan(p.san)}**: ${p.comment}`)}</p>`);
+      }
+      if (tries) errors++;
+      const m = tryMove(chess, p.uci);
+      board.setArrows([]);
+      board.setPosition(chess.fen(), { lastMove: m });
+      soundForMove(m, chess);
+      if (!tries) playSound('good');
+      say(rich(`✔ **${fmtSan(p.san)}** · ${p.comment}`));
+    }
+    bar.style.width = '100%';
+    await sleep(700);
+    return { id: lineId, errors };
+  })();
+}

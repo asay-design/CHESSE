@@ -5,6 +5,7 @@ import { icon } from '../icons.js';
 import { StepPlayer, rich } from '../learn/player.js';
 import { UNITS, findLesson, findUnit, computeStatus, shuffle, puzzleQuestions } from '../learn/course.js';
 import { themeName } from '../themes.js';
+import { dueLines } from './openings.js';
 import {
   getLearn, recordLesson, recordExam, recordReview, dueLessonReviews, testOutUnit, setPlacementDone, awardBadge,
 } from '../learn/progress.js';
@@ -20,6 +21,7 @@ export async function viewLearn(root) {
   const st = await getLearn();
   const S = computeStatus(st);
   const due = await dueLessonReviews();
+  const dueRep = await dueLines();
   const pct = Math.round((100 * S.done) / Math.max(1, S.total));
   const fresh = S.done === 0 && !st.placementDone;
 
@@ -31,6 +33,7 @@ export async function viewLearn(root) {
         S.next ? h('a', { class: 'button primary', href: S.next.kind === 'lesson' ? `#/learn/lesson/${S.next.id}` : `#/learn/exam/${S.next.id}` },
           icon('next'), S.done ? 'Continuar' : 'Empezar', h('span', { class: 'small' }, ' · ' + S.next.title)) : h('span', { class: 'hl' }, icon('trophy'), ' ¡Curso completado!'),
         due.length ? h('a', { class: 'button', href: '#/learn/review' }, icon('repeat'), 'Repasar', h('b', { class: 'pill' }, due.length)) : '',
+        dueRep.length ? h('a', { class: 'button', href: '#/openings' }, icon('book'), 'Repertorio', h('b', { class: 'pill' }, dueRep.length)) : '',
       )),
     h('div', { class: 'progress' }, h('div', { class: 'bar', style: { width: pct + '%' } })),
     fresh ? h('p', { class: 'small' }, '¿Ya sabes algo de ajedrez? ', h('a', { href: '#/learn/placement' }, 'Haz la prueba de nivel'), ' y sáltate lo que ya dominas.') : '',
@@ -62,6 +65,7 @@ export async function viewLearn(root) {
         h('div', { class: 'grow' }, h('div', { class: 'muted small' }, `Unidad ${ui + 1}`), h('h3', {}, u.title), h('div', { class: 'muted small' }, u.desc)),
         us.passed ? h('span', { class: 'hl' }, icon('trophy')) : h('span', { class: 'muted small' }, `${Math.round(us.progress * 100)}%`)),
       h('div', { class: 'meter' }, h('span', { style: { width: Math.round(us.progress * 100) + '%' } })),
+      u.trainer && us.open ? h('div', { class: 'actions' }, h('a', { class: 'button', href: '#/openings' }, icon('book'), 'Entrenador de repertorio')) : '',
       h('div', { class: 'lnodes' }, ...nodes));
   });
 

@@ -3,10 +3,11 @@
 //   examPuzzles?: {themes, max, count} }  (lecciones: puzzles?, practiceTheme?)
 import { PIEZAS, REGLAS } from './content/fundamentos.js';
 import { TACTICA, MATES } from './content/tactica.js';
+import { APERTURAS } from './content/aperturas.js';
 import { Chess, tryMove } from '../util.js';
 import { loadPuzzles } from '../puzzles.js';
 
-export const UNITS = [PIEZAS, REGLAS, TACTICA, MATES];
+export const UNITS = [PIEZAS, REGLAS, TACTICA, MATES, APERTURAS];
 
 /** Convierte un puzzle de Lichess en un paso 'move' (el primer movimiento es del rival). */
 export function puzzleToStep(p) {

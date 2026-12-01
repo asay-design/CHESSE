@@ -1,5 +1,5 @@
 // Pantalla de juego: escalera de rivales o partida libre, con profesor opcional.
-import { Chess, h, uid, tryMove, fmtClock, soundForMove, playSound } from '../util.js';
+import { Chess, h, uid, tryMove, fmtClock, soundForMove, playSound, moveRows } from '../util.js';
 import { Board } from '../board.js';
 import { Engine } from '../engine.js';
 import { LEVELS, levelInfo, botMove } from '../bot.js';
@@ -157,7 +157,7 @@ function newGame({ level, botId = null, userColor, time, tc, coach = false }) {
 }
 
 function gameScreen(root, g) {
-  const chess = new Chess();
+  const chess = new Chess(g.startFen || undefined);
   for (const u of g.moves) tryMove(chess, u);
   const L = levelInfo(g.level);
   const bot = g.botId ? botById(g.botId) : null;
@@ -206,12 +206,8 @@ function gameScreen(root, g) {
 
   function renderMoves() {
     const hist = chess.history();
-    const rows = [];
-    for (let i = 0; i < hist.length; i += 2) {
-      rows.push(h('div', { class: 'mrow' }, h('span', { class: 'num' }, i / 2 + 1 + '.'),
-        h('span', { class: 'mv' + (i === hist.length - 1 ? ' cur' : '') }, fmtSan(hist[i])),
-        h('span', { class: 'mv' + (i + 1 === hist.length - 1 ? ' cur' : '') }, hist[i + 1] ? fmtSan(hist[i + 1]) : '')));
-    }
+    const cell = (j) => h('span', { class: 'mv' + (j != null && j === hist.length - 1 ? ' cur' : '') }, j == null ? (hist.length ? '…' : '') : fmtSan(hist[j]));
+    const rows = moveRows(g.startFen, hist.length).map((r) => h('div', { class: 'mrow' }, h('span', { class: 'num' }, r.num + '.'), cell(r.w), cell(r.b)));
     movesEl.replaceChildren(...rows);
     movesEl.scrollTop = movesEl.scrollHeight;
   }
@@ -411,7 +407,7 @@ function gameScreen(root, g) {
     chess.setHeader('Result', result);
     if (g.tc) chess.setHeader('TimeControl', `${g.tc[0] * 60}+${g.tc[1]}`);
     await saveGame({
-      id: g.id, date: g.startedAt, white, black, userColor: g.userColor, result, termination, botId: g.botId,
+      id: g.id, date: g.startedAt, white, black, userColor: g.userColor, result, termination, botId: g.botId, startFen: g.startFen, opening: g.opening,
       moves: g.moves, pgn: chess.pgn(), level: g.level, time: g.time, undos: g.undos, hints: g.hints, coachSaves: g.coachSaves, coached: !!g.coach, analysis: null,
     });
     await persist();
@@ -419,7 +415,8 @@ function gameScreen(root, g) {
   }
 
   function rematch() {
-    const ng = newGame({ level: g.level, botId: g.botId, userColor: g.userColor === 'w' ? 'b' : 'w', time: g.time, tc: g.tc, coach: g.coach });
+    const ng = newGame({ level: g.level, botId: g.botId, userColor: g.startFen ? g.userColor : (g.userColor === 'w' ? 'b' : 'w'), time: g.time, tc: g.tc, coach: g.coach });
+    if (g.startFen) { ng.startFen = g.startFen; ng.opening = g.opening; }
     store.set('current', ng).then(() => gameScreen(root, ng));
   }
 
@@ -442,6 +439,7 @@ function gameScreen(root, g) {
   g.paused = false;
   refresh(false);
   if (bot && !g.moves.length) say([avatar(bot, 'small'), bot.name], bot.hello);
+  if (g.opening && !g.moves.length) say([icon('book'), g.opening], 'Partida desde el final de tu línea de repertorio. ¡A jugar el medio juego!');
   if (!checkEnd()) {
     if (chess.turn() !== g.userColor) botTurn();
     else if (g.coach) coach.prepare(chess.fen());
