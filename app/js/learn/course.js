@@ -29,6 +29,17 @@ export async function puzzleQuestions({ themes, min = 0, max = 1100, count = 2, 
   return shuffle(pool).slice(0, count).map(puzzleToStep);
 }
 
+/** Sustituye los pasos { type:'puzzle', themes, min, max } por puzzles reales. */
+export async function resolveSteps(list) {
+  const out = [];
+  for (const s of list) {
+    if (s.type !== 'puzzle') { out.push(s); continue; }
+    const [q] = await puzzleQuestions({ themes: s.themes, min: s.min || 0, max: s.max || 1400, count: 1, maxMoves: s.maxMoves || 6 });
+    if (q) out.push({ ...q, text: (s.text ? s.text + '\n\n' : '') + q.text, hint: s.hint, _lesson: s._lesson });
+  }
+  return out;
+}
+
 export function allLessons() {
   return UNITS.flatMap((u) => u.lessons.map((l) => ({ ...l, unit: u })));
 }
@@ -64,7 +75,7 @@ export function computeStatus(state) {
     const examOpen = unitOpen && passedCount === u.lessons.length;
     out.units[u.id] = { open: unitOpen, passed: !!us.passed, examOpen, examBest: us.examBest || 0, progress: passedCount / u.lessons.length, testedOut: us.testedOut };
     if (examOpen && !us.passed && !out.next) out.next = { kind: 'exam', id: u.id, title: `Examen: ${u.title}` };
-    unitOpen = unitOpen && !!us.passed;
+    unitOpen = unitOpen && (!!us.passed || !!u.parallel);
   }
   return out;
 }

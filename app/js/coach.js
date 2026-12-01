@@ -3,7 +3,7 @@
 // (nativo en el ordenador si está, WASM si no).
 import { Chess, tryMove, winPct, evalToCp, materialSwing, forkTargets, uciLineToSan, PIECE_NAMES, PIECE_ARTICLE } from './util.js';
 import { analysisEngine } from './engine.js';
-import { explainMove } from './teacher.js';
+import { explainMove, whyMove } from './teacher.js';
 import { san as fmtSan, line as fmtLine } from './notation.js';
 
 const DEPTH = 12;
@@ -97,7 +97,8 @@ export class Coach {
     if (swing > 0) return { text: 'Hay una forma de ganar material. Busca jugadas forzantes: jaques, capturas y amenazas.' };
     const threat = await this.threat(fen);
     if (threat?.capture) return { text: `Cuidado: el rival amenaza ${threat.text.replace(/^El rival amenaza /, '')}` };
-    if (m.piece === 'k' && /O-O/.test(m.san)) return { text: 'Es buen momento para poner el rey a salvo.' };
+    const why = whyMove(fen, l.pv);
+    if (why) return { text: `No hay táctica inmediata. Idea: una jugada que ${why.replace(/ de [a-h][1-8]/g, '')}.` };
     if (m.piece === 'n' || m.piece === 'b') return { text: 'Mejora una pieza menor: llévala a una casilla más activa.' };
     return { text: 'No hay táctica inmediata: mejora tu peor pieza o controla el centro.' };
   }

@@ -17,7 +17,17 @@ const DEFAULT = () => ({
 
 let state = null;
 export async function getLearn() {
-  if (!state) state = { ...DEFAULT(), ...((await store.get(KEY)) || {}) };
+  if (!state) {
+    state = { ...DEFAULT(), ...((await store.get(KEY)) || {}) };
+    if (!state.migratedOpenings) {
+      // versiones anteriores convalidaban la unidad de aperturas en la prueba de nivel
+      const ids = ['principios', 'escocesa', 'escocesa-2', 'caro', 'caro-2'];
+      for (const id of ids) if (state.lessons[id]?.testedOut) delete state.lessons[id];
+      if (state.units.aperturas?.testedOut) delete state.units.aperturas;
+      state.migratedOpenings = true;
+      await store.set(KEY, state);
+    }
+  }
   return state;
 }
 export async function saveLearn() { await store.set(KEY, state); }

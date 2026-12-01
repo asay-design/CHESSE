@@ -3,10 +3,11 @@
 import { h } from '../util.js';
 import { icon } from '../icons.js';
 import { StepPlayer, rich } from '../learn/player.js';
-import { UNITS, findLesson, findUnit, computeStatus, shuffle, puzzleQuestions } from '../learn/course.js';
+import { UNITS, findLesson, findUnit, computeStatus, shuffle, puzzleQuestions, resolveSteps } from '../learn/course.js';
 import { themeName } from '../themes.js';
 import { dueLines } from './openings.js';
 import { dailyGoalCard } from './progress.js';
+import { personalPlan } from '../learn/plan.js';
 import { checkBadges, toastBadges } from '../learn/badges.js';
 import { goalStreak, addActivity } from '../learn/progress.js';
 import {
@@ -37,10 +38,11 @@ export async function viewLearn(root) {
         S.next ? h('a', { class: 'button primary', href: S.next.kind === 'lesson' ? `#/learn/lesson/${S.next.id}` : `#/learn/exam/${S.next.id}` },
           icon('next'), S.done ? 'Continuar' : 'Empezar', h('span', { class: 'small' }, ' · ' + S.next.title)) : h('span', { class: 'hl' }, icon('trophy'), ' ¡Curso completado!'),
         due.length ? h('a', { class: 'button', href: '#/learn/review' }, icon('repeat'), 'Repasar', h('b', { class: 'pill' }, due.length)) : '',
-        dueRep.length ? h('a', { class: 'button', href: '#/openings' }, icon('book'), 'Repertorio', h('b', { class: 'pill' }, dueRep.length)) : '',
+        h('a', { class: 'button', href: '#/openings' }, icon('book'), 'Repertorio', dueRep.length ? h('b', { class: 'pill' }, dueRep.length) : ''),
       )),
     h('div', { class: 'progress' }, h('div', { class: 'bar', style: { width: pct + '%' } })),
-    fresh ? h('p', { class: 'small' }, '¿Ya sabes algo de ajedrez? ', h('a', { href: '#/learn/placement' }, 'Haz la prueba de nivel'), ' y sáltate lo que ya dominas.') : '',
+    fresh ? h('p', { class: 'small' }, '¿Ya sabes algo de ajedrez? ', h('a', { href: '#/learn/placement' }, 'Haz la prueba de nivel'), ' y sáltate lo que ya dominas.')
+      : h('p', { class: 'small muted' }, h('a', { href: '#/learn/placement' }, 'Repetir la prueba de nivel'), ' · las unidades convalidadas se pueden repasar cuando quieras.'),
   );
   const goal = h('a', { class: 'card goal-link', href: '#/progress', title: 'Mi progreso' }, dailyGoalCard(st, goalStreak(st), true),
     h('div', { class: 'muted small goal-more' }, 'Ver mi progreso, medallas y minijuego', icon('next')));
@@ -53,7 +55,7 @@ export async function viewLearn(root) {
       const cls = 'lnode' + (ls.passed ? ' done' : '') + (ls.open ? '' : ' locked') + (isNext ? ' next' : '') + (ls.review?.weak ? ' weak' : '');
       const inner = [
         h('span', { class: 'lcircle' }, ls.passed ? icon('check') : ls.open ? String(li + 1) : icon('lock')),
-        h('span', { class: 'ltext' }, h('strong', {}, l.title), h('span', { class: 'muted small' }, ls.review?.weak ? 'Toca repasar' : l.desc)),
+        h('span', { class: 'ltext' }, h('strong', {}, l.title), h('span', { class: 'muted small' }, ls.review?.weak ? 'Toca repasar' : ls.testedOut ? 'Convalidada · puedes hacerla cuando quieras' : l.desc)),
         ls.passed ? starsEl(ls.stars) : '',
       ];
       return ls.open ? h('a', { class: cls, href: `#/learn/lesson/${l.id}` }, ...inner) : h('div', { class: cls }, ...inner);
@@ -75,7 +77,18 @@ export async function viewLearn(root) {
       h('div', { class: 'lnodes' }, ...nodes));
   });
 
-  root.replaceChildren(h('div', { class: 'learn' }, head, goal, ...units));
+  const plan = await personalPlan();
+  const planCard = h('div', { class: 'card plan' },
+    h('h3', {}, icon('cap'), 'Tu plan según tus partidas'),
+    plan.items.length
+      ? h('div', {}, h('p', { class: 'muted small' }, `Según tus últimas ${plan.games} ${plan.games === 1 ? 'partida analizada' : 'partidas analizadas'}:`),
+        ...plan.items.map((it) => h('a', { class: 'lnode', href: `#/learn/lesson/${it.lesson}` },
+          h('span', { class: 'lcircle' }, icon('target')),
+          h('span', { class: 'ltext' }, h('strong', {}, it.title), h('span', { class: 'muted small' }, 'Porque ' + it.why)),
+          icon('next'))))
+      : h('p', { class: 'muted small' }, plan.games ? 'En tus partidas analizadas no hay errores repetidos. ¡Sigue así!' : 'Juega y analiza partidas: el profesor buscará tus errores más repetidos y te recomendará aquí las lecciones que más necesitas.',
+        ' ', h('a', { href: '#/play' }, 'Jugar')));
+  root.replaceChildren(h('div', { class: 'learn' }, head, goal, planCard, ...units));
 }
 
 // ---------------------------------------------------------------- sesión
@@ -144,15 +157,14 @@ const fmt = (x) => (Number.isInteger(x) ? String(x) : x.toFixed(1).replace('.', 
 export async function viewLesson(root, id) {
   const lesson = findLesson(id);
   if (!lesson) { location.hash = '#/learn'; return; }
-  const S = computeStatus(await getLearn());
-  if (!S.lessons[id]?.open) { location.hash = '#/learn'; return; }
   let cleanup = null;
   const nP = lesson.puzzles ? Math.min(lesson.puzzles.count, LESSON_QUESTIONS - 1) : 0;
   const puz = nP ? await puzzleQuestions({ ...lesson.puzzles, count: nP }) : [];
-  const qs = shuffle([...shuffle(lesson.test).slice(0, LESSON_QUESTIONS - puz.length), ...puz]);
+  const qs = shuffle([...(await resolveSteps(shuffle(lesson.test).slice(0, LESSON_QUESTIONS - puz.length))), ...puz]);
+  const teach = await resolveSteps(lesson.steps);
   session(root, {
     title: `${lesson.unit.title} · ${lesson.title}`,
-    teach: lesson.steps,
+    teach,
     questions: qs,
     intro: { title: 'Mini-examen de la lección', text: `${qs.length} preguntas. Necesitas un **70 %** para aprobar y desbloquear la siguiente lección.\n\n3 estrellas: todo bien a la primera · 2 estrellas: 80 % · 1 estrella: 70 %.` },
     onExit: (fn) => { cleanup = fn; },
@@ -184,7 +196,7 @@ export async function viewExam(root, unitId) {
   if (!S.units[unitId]?.examOpen) { location.hash = '#/learn'; return; }
   let cleanup = null;
   const bank = unit.lessons.flatMap((l) => l.test.map((q) => ({ ...q, _lesson: l.id })));
-  let qs = shuffle(bank).slice(0, unit.examSize);
+  let qs = await resolveSteps(shuffle(bank).slice(0, unit.examSize));
   if (unit.examPuzzles) {
     const extra = await puzzleQuestions(unit.examPuzzles);
     qs = shuffle([...qs.slice(0, unit.examSize - extra.length), ...extra]);
@@ -226,7 +238,7 @@ export async function viewReview(root) {
     return;
   }
   let cleanup = null;
-  const qs = due.flatMap((id) => shuffle(findLesson(id)?.test || []).slice(0, 3).map((q) => ({ ...q, _lesson: id })));
+  const qs = await resolveSteps(due.flatMap((id) => shuffle(findLesson(id)?.test || []).slice(0, 3).map((q) => ({ ...q, _lesson: id }))));
   session(root, {
     title: 'Repaso',
     questions: shuffle(qs),
@@ -255,11 +267,14 @@ export async function viewPlacement(root) {
   const skipped = [];
   (async () => {
     for (const unit of UNITS) {
-      const qs = shuffle(unit.lessons.flatMap((l) => l.test)).slice(0, 4);
+      if (unit.noPlacement) continue;
+      const own = shuffle(unit.lessons.flatMap((l) => l.test.filter((q) => q.type !== 'play' && q.type !== 'puzzle'))).slice(0, unit.examPuzzles ? 3 : 5);
+      const puz = unit.examPuzzles ? await puzzleQuestions({ ...unit.examPuzzles, count: 2, min: Math.max(600, (unit.examPuzzles.max || 1100) - 400) }) : [];
+      const qs = shuffle([...own, ...puz]);
       const r = await session(root, {
         title: `Prueba de nivel · ${unit.title}`,
         questions: qs,
-        intro: { title: `Prueba de nivel: ${unit.title}`, text: `${qs.length} preguntas. Si las aciertas todas a la primera, te saltas esta unidad.` },
+        intro: { title: `Prueba de nivel: ${unit.title}`, text: `${qs.length} preguntas. Solo te saltas la unidad si las aciertas **todas a la primera**. Las aperturas no se pueden saltar: tu repertorio hay que aprenderlo.` },
         onExit: (fn) => { cleanup = fn; },
       });
       if (!alive || !r) return;
@@ -271,7 +286,7 @@ export async function viewPlacement(root) {
     await setPlacementDone();
     resultCard(root, {
       title: 'Prueba de nivel terminada', passed: true,
-      lines: [skipped.length ? `Te has saltado: **${skipped.join(', ')}**.` : 'Empezaremos desde el principio: así no se escapa nada.'],
+      lines: [skipped.length ? `Te has saltado: **${skipped.join(', ')}**.` : 'Empezaremos desde el principio: así no se escapa nada.', 'La unidad de **Aperturas** (Escocesa y Caro-Kann) sigue abierta para que aprendas tu repertorio.'],
       buttons: [h('a', { class: 'button primary', href: '#/learn' }, 'Ver mi ruta', icon('next'))],
     });
   })();

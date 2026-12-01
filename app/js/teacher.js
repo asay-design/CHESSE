@@ -1,7 +1,7 @@
 // "Profesor" local: explica cada jugada con reglas a partir de las líneas de
 // Stockfish (mates, material colgado, ataques dobles, principios de apertura).
 // No usa ningún LLM: todo se calcula en el dispositivo.
-import { Chess, PIECE_NAMES, PIECE_ARTICLE, tryMove, uciLineToSan, materialSwing, materialWord, forkTargets, formatEval } from './util.js';
+import { Chess, PIECE_NAMES, PIECE_ARTICLE, VALUES, tryMove, uciLineToSan, materialSwing, materialWord, forkTargets, attackedBy, formatEval } from './util.js';
 import { san as fmtSan, line as fmtLine } from './notation.js';
 import { themeName } from './themes.js';
 
@@ -92,7 +92,8 @@ export function explainMove(ctx) {
       }
     } else if (bestSan) {
       tags.push('positional');
-      parts.push(`Era mejor ${fmtSan(bestSan)} (${formatEval(whitePov(evB, ctx.mover))} en vez de ${formatEval(whitePov(evA, ctx.mover))}).`);
+      const why = whyMove(ctx.fenBefore, ctx.bestLine);
+      parts.push(`Era mejor ${fmtSan(bestSan)}${why ? ', que ' + why : ''} (${formatEval(whitePov(evB, ctx.mover))} en vez de ${formatEval(whitePov(evA, ctx.mover))}).`);
       if (bestSans.length >= 3) parts.push(`La idea: ${fmtLine(ctx.fenBefore, bestSans.slice(0, 4))}.`);
     }
     const tip = openingTip(ctx);
@@ -145,6 +146,7 @@ const TIP_INFO = {
   kingMoved: { theme: 'opening', text: () => 'Enroca pronto y evita mover el rey en la apertura.' },
   samePiece: { theme: 'opening', text: () => 'En la apertura, desarrolla una pieza distinta en cada jugada.' },
   fPawn: { theme: 'attackingF2F7', text: () => 'Cuidado con mover el peón f: abre camino hacia tu rey.' },
+  positional: { theme: 'quietMove', text: (n) => `${n} ${n === 1 ? 'jugada' : 'jugadas'} sin táctica pero imprecisas: piensa en mejorar tu peor pieza y en los planes del medio juego.` },
 };
 
 export function summarize(moves, side) {
@@ -157,6 +159,79 @@ export function summarize(moves, side) {
     .filter(([t]) => TIP_INFO[t])
     .sort((a, b) => b[1] - a[1])
     .slice(0, 4)
-    .map(([t, n]) => ({ text: TIP_INFO[t].text(n), theme: TIP_INFO[t].theme, themeName: themeName(TIP_INFO[t].theme) }));
+    .map(([t, n]) => ({ text: TIP_INFO[t].text(n), theme: TIP_INFO[t].theme, themeName: themeName(TIP_INFO[t].theme), lesson: TAG_LESSON[t] }));
   return tips;
 }
+
+// ---------- por qué es buena una jugada ----------
+const CENTER = new Set(['d4', 'e4', 'd5', 'e5']);
+const BIG_CENTER = new Set(['c3', 'd3', 'e3', 'f3', 'c4', 'd4', 'e4', 'f4', 'c5', 'd5', 'e5', 'f5', 'c6', 'd6', 'e6', 'f6']);
+
+function pieceName(t) { return `${PIECE_ARTICLE[t.type]} ${PIECE_NAMES[t.type]}`; }
+
+/**
+ * Describe en pocas palabras el propósito de la primera jugada de `line`
+ * (amenazas, desarrollo, centro, columnas, rey activo, peón pasado…).
+ */
+export function whyMove(fen, line) {
+  const c = new Chess(fen);
+  const mover = c.turn();
+  const opp = mover === 'w' ? 'b' : 'w';
+  // piezas propias atacadas y mal defendidas antes de mover
+  const hangingBefore = [];
+  for (const p of c.board().flat()) {
+    if (!p || p.color !== mover || p.type === 'k') continue;
+    const att = c.attackers(p.square, opp);
+    if (att.length && (c.attackers(p.square, mover).length === 0 || att.some((s) => VALUES[c.get(s).type] < VALUES[p.type]))) hangingBefore.push(p);
+  }
+  const m = tryMove(c, line[0]);
+  if (!m) return '';
+  if (/O-O/.test(m.san)) return 'pone el rey a salvo y conecta las torres';
+  const reasons = [];
+  if (c.isCheckmate()) return 'da jaque mate';
+  // amenazas de la pieza movida
+  const threats = attackedBy(c.fen(), m.to).filter((t) => t.type === 'k' || VALUES[t.type] > VALUES[m.piece] || c.attackers(t.square, opp).length === 0);
+  const nonKing = threats.filter((t) => t.type !== 'k');
+  if (c.inCheck() && nonKing.length) reasons.push(`da jaque y ataca ${pieceName(nonKing[0])}`);
+  else if (nonKing.length >= 2) reasons.push(`ataca a la vez ${pieceName(nonKing[0])} y ${pieceName(nonKing[1])}`);
+  else if (nonKing.length === 1 && !m.captured) reasons.push(`amenaza ${pieceName(nonKing[0])} de ${nonKing[0].square}`);
+  else if (c.inCheck()) reasons.push('da jaque y gana tiempo');
+  // salva o defiende piezas
+  const saved = hangingBefore.find((p) => p.square === m.from);
+  if (saved) reasons.push(`pone a salvo ${pieceName(saved)}`);
+  else {
+    const defended = hangingBefore.find((p) => p.square !== m.from && c.get(p.square) && c.attackers(p.square, mover).length > 0);
+    if (defended) reasons.push(`defiende ${pieceName(defended)} de ${defended.square}`);
+  }
+  if (!reasons.length) {
+    const minor = m.piece === 'n' || m.piece === 'b';
+    const backRank = m.from[1] === (mover === 'w' ? '1' : '8');
+    if (m.piece === 'p' && CENTER.has(m.to)) reasons.push('ocupa el centro');
+    else if (minor && backRank && c.history().length < 30) reasons.push('desarrolla una pieza');
+    else if (m.piece === 'n' && BIG_CENTER.has(m.to)) reasons.push('centraliza el caballo');
+    else if (m.piece === 'r') {
+      const file = m.to[0];
+      const pawns = c.board().flat().filter((p) => p && p.type === 'p' && p.square[0] === file);
+      if (!pawns.length) reasons.push('lleva la torre a una columna abierta');
+      else if (!pawns.some((p) => p.color === mover)) reasons.push('lleva la torre a una columna semiabierta');
+      else if (m.to[1] === (mover === 'w' ? '7' : '2')) reasons.push('mete la torre en la séptima fila');
+    } else if (m.piece === 'k' && c.board().flat().filter((p) => p && p.type !== 'p' && p.type !== 'k').length <= 4) reasons.push('activa el rey: en el final es una pieza más');
+    else if (m.piece === 'p') {
+      const f = 'abcdefgh'.indexOf(m.to[0]);
+      const r = +m.to[1];
+      const ahead = (sq) => (mover === 'w' ? +sq[1] > r : +sq[1] < r);
+      const blockers = c.board().flat().filter((p) => p && p.type === 'p' && p.color === opp && Math.abs('abcdefgh'.indexOf(p.square[0]) - f) <= 1 && ahead(p.square));
+      if (!blockers.length) reasons.push('avanza el peón pasado');
+    }
+  }
+  return reasons.slice(0, 2).join(' y ');
+}
+
+/** Lección del curso que trabaja cada tipo de error del profesor. */
+export const TAG_LESSON = {
+  hanging: 'colgadas', missedPunish: 'colgadas', missedWin: 'colgadas',
+  forkAgainst: 'horquilla', missedFork: 'horquilla',
+  missedMate: 'mate-en-2', allowedMate: 'pasillo',
+  earlyQueen: 'principios', kingMoved: 'principios', samePiece: 'principios', fPawn: 'principios',
+  positional: 'actividad',
+};

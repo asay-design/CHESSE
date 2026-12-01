@@ -104,7 +104,7 @@ export class Board {
     for (let row = 0; row < 8; row++) {
       for (let col = 0; col < 8; col++) {
         const sq = this._sqAt(row, col);
-        const light = (FILES.indexOf(sq[0]) + +sq[1]) % 2 === 1;
+        const light = (FILES.indexOf(sq[0]) + +sq[1]) % 2 === 0; // a1 oscura, h1 clara
         const cls = ['sq', light ? 'light' : 'dark'];
         if (this.lastMove && (this.lastMove.from === sq || this.lastMove.to === sq)) cls.push('last');
         if (this.premove && (this.premove.from === sq || this.premove.to === sq)) cls.push('pre');

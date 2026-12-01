@@ -7,8 +7,10 @@
 //         lines?:[[uci...]] líneas alternativas completas igual de correctas.
 //  quiz   { text, fen?, options:[...], answer, explain? }           elección múltiple
 //  square { text, fen, answer:[sq], multi?, explain? }              toca la casilla / pieza
-//  play   { text, fen, goal:'mate'|'promote', maxMoves, depth? }    juega contra Stockfish hasta el objetivo
-import { Chess, h, tryMove, playSound, soundForMove, evalToCp, winPct } from '../util.js';
+//  play   { text, fen, goal:'mate'|'promote'|'hold', maxMoves, depth? }  juega contra Stockfish hasta el objetivo
+//         ('hold' = aguanta maxMoves jugadas sin perder)
+import { Chess, h, tryMove, playSound, soundForMove, evalToCp, winPct, materialSwing, materialWord, uciLineToSan } from '../util.js';
+import { san as fmtSan, line as fmtLine } from '../notation.js';
 import { analysisEngine } from '../engine.js';
 import { Board } from '../board.js';
 import { icon } from '../icons.js';
@@ -30,6 +32,29 @@ async function engineAccepts(before, after) {
   const best = winPct(evalToCp(a.lines[0]));
   const got = b?.lines[0] ? winPct(-evalToCp(b.lines[0])) : 50;
   return best - got < 8;
+}
+
+/**
+ * Refutación de una jugada equivocada: qué responde el rival y por qué duele.
+ * Devuelve { text, arrow } o null si no hay motor / la jugada no es mala.
+ */
+async function refutation(fenAfter, wrong) {
+  const eng = await analysisEngine();
+  const r = await eng.analyse(fenAfter, { depth: 12 });
+  const l = r?.lines[0];
+  if (!l?.pv?.length) return null;
+  const reply = uciLineToSan(fenAfter, l.pv, 1)[0];
+  const mine = wrong.color;
+  const opp = mine === 'w' ? 'b' : 'w';
+  const arrow = { from: l.pv[0].slice(0, 2), to: l.pv[0].slice(2, 4) };
+  const youEval = -evalToCp(l); // desde tu punto de vista
+  if (l.mate != null && l.mate > 0) {
+    return { arrow, text: `Si juegas ${fmtSan(wrong.san)}, el rival da mate: ${fmtLine(fenAfter, uciLineToSan(fenAfter, l.pv, l.mate * 2 - 1))}.` };
+  }
+  const gain = materialSwing(fenAfter, l.pv, opp, 8);
+  if (gain > 0) return { arrow, text: `Si juegas ${fmtSan(wrong.san)}, el rival responde **${fmtSan(reply)}** y gana ${materialWord(gain)}.` };
+  if (youEval >= 150) return { arrow: null, text: `${fmtSan(wrong.san)} no es mala (sigues con ventaja), pero hay una jugada **mejor**. ¡Búscala!` };
+  return { arrow, text: `Si juegas ${fmtSan(wrong.san)}, el rival responde **${fmtSan(reply)}** y tu posición empeora.` };
 }
 
 export class StepPlayer {
@@ -164,8 +189,28 @@ export class StepPlayer {
               this.board.setPosition(test.fen(), { lastMove: m });
               this.board.setMarks({ [m.to]: 'bad' });
               busy = true;
-              bad(step.hint && tries >= 1 ? 'No es eso. **Pista:** ' + step.hint : undefined);
-              await sleep(800);
+              const real = test.board().flat().some((p) => p && p.type === 'k') && !step.demo && !step.repertoire && !test.isGameOver();
+              let ref = null;
+              if (real) {
+                fb.className = 'fb'; fb.textContent = 'No es eso. Mirando por qué…';
+                try { ref = await refutation(test.fen(), m); } catch { ref = null; }
+                if (this.dead) return;
+              }
+              if (ref) {
+                // el profesor enseña la respuesta del rival y espera a que la leas
+                if (ref.arrow) this.board.setArrows([{ ...ref.arrow, color: 'var(--coral)' }]);
+                bad(ref.text + (step.hint ? ' **Pista:** ' + step.hint : ''));
+                playSound('bad');
+                await new Promise((res) => {
+                  const btn = h('button', { class: 'primary', onclick: () => { btn.remove(); res(); } }, icon('undo'), tries >= maxTries ? 'Ver la solución' : 'Probar otra vez');
+                  actions.prepend(btn);
+                  btn.focus();
+                });
+                this.board.setArrows([]);
+              } else {
+                bad(step.hint && tries >= 1 ? 'No es eso. **Pista:** ' + step.hint : undefined);
+                await sleep(800);
+              }
               busy = false;
               if (this.dead) return;
               this.board.setPosition(chess.fen());
@@ -266,8 +311,9 @@ export class StepPlayer {
             if ((step.goal === 'mate' && chess.isCheckmate()) || (step.goal === 'promote' && m.promotion)) {
               over = true; good(step.success || '¡Objetivo conseguido!'); finish(1); return;
             }
+            if (step.goal === 'hold' && chess.isDraw()) { over = true; good(step.success || '¡Tablas! Bien defendido.'); finish(1); return; }
             if (chess.isGameOver()) { fail(chess.isStalemate() ? '¡Ahogado! Son tablas. Antes de mover, comprueba que el rey rival tiene alguna jugada.' : 'La partida ha terminado en tablas.'); return; }
-            if (step.maxMoves && moves >= step.maxMoves) { fail(`Has llegado a ${step.maxMoves} jugadas sin conseguirlo. ¡Inténtalo otra vez!`); return; }
+            if (step.goal !== 'hold' && step.maxMoves && moves >= step.maxMoves) { fail(`Has llegado a ${step.maxMoves} jugadas sin conseguirlo. ¡Inténtalo otra vez!`); return; }
             busy = true;
             const eng = await analysisEngine();
             const r = await eng.analyse(chess.fen(), { depth: step.depth || 10 });
@@ -276,6 +322,13 @@ export class StepPlayer {
             busy = false;
             if (rm) { this.board.setPosition(chess.fen(), { lastMove: rm, animate: rm }); soundForMove(rm, chess); }
             if (step.goal === 'promote' && !userPawnsOrQueen()) { fail('Han capturado tu peón. ¡Otra vez!'); return; }
+            if (step.goal === 'hold') {
+              if (chess.isDraw()) { over = true; good(step.success || '¡Tablas! Bien defendido.'); finish(1); return; }
+              const you = r?.lines[0] ? -evalToCp(r.lines[0]) : 0; // r se calculó con el rival al turno
+              if (rm?.promotion || chess.isCheckmate() || you < -400) { fail('La posición se ha perdido. Repasa la idea de la defensa y prueba otra vez.'); return; }
+              if (moves >= step.maxMoves) { over = true; good(step.success || '¡Aguantado! Son tablas.'); finish(1); return; }
+              return;
+            }
             if (chess.isGameOver()) fail('La partida ha terminado sin conseguir el objetivo.');
           };
           if (!graded) actions.append(h('button', { onclick: () => resolve({ points: 0, correct: false }) }, icon('skip'), 'Saltar'));

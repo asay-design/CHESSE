@@ -7,6 +7,13 @@ import { getGame, saveGame, settings } from '../store.js';
 import { addCustomToReview } from '../puzzles.js';
 import { san as fmtSan, line as fmtLine } from '../notation.js';
 import { icon } from '../icons.js';
+import { TAG_LESSON } from '../teacher.js';
+import { findLesson } from '../learn/course.js';
+
+function lessonLink(id) {
+  const l = id && findLesson(id);
+  return l ? h('a', { class: 'lesson-link', href: `#/learn/lesson/${id}` }, icon('cap'), `Lección: ${l.title}`) : '';
+}
 
 export async function viewAnalysis(root, id) {
   const game = await getGame(id);
@@ -140,7 +147,7 @@ export async function viewAnalysis(root, id) {
     const tips = A.tips[side] || [];
     report.replaceChildren(
       tips.length ? h('div', { class: 'tips' }, h('div', { class: 'coach-title' }, icon('target'), 'Qué practicar'),
-        ...tips.map((t) => h('div', { class: 'tip' }, t.text, ' ', h('a', { href: `#/puzzles/play?mode=theme&theme=${t.theme}` }, icon('puzzle'), `Puzzles de ${t.themeName}`)))) : h('div', { class: 'coach-title' }, icon('trophy'), 'Sin errores destacables. ¡Buena partida!'),
+        ...tips.map((t) => h('div', { class: 'tip' }, t.text, h('div', { class: 'tip-links' }, lessonLink(t.lesson), h('a', { href: `#/puzzles/play?mode=theme&theme=${t.theme}` }, icon('puzzle'), `Puzzles de ${t.themeName}`))))) : h('div', { class: 'coach-title' }, icon('trophy'), 'Sin errores destacables. ¡Buena partida!'),
       h('details', {}, h('summary', {}, 'Precisión por fases y tipos de jugada' + (user ? ' (tuyas)' : '')), phases, table),
     );
     header.replaceChildren(title,
@@ -165,6 +172,7 @@ export async function viewAnalysis(root, id) {
     coach.replaceChildren(
       h('div', { class: 'coach-title' }, badge(info.cls), ` ${who}: ${num}${fmtSan(info.san)} — ${CLASSES[info.cls].label}`),
       h('p', {}, info.comment),
+      (info.color === user || !user) && ['imprecision', 'error', 'grave'].includes(info.cls) ? lessonLink((info.tags || []).map((t) => TAG_LESSON[t]).find(Boolean)) : '',
       A.bestLines[idx - 1]?.length && info.cls !== 'mejor' && info.cls !== 'teorica'
         ? h('p', { class: 'muted' }, 'Mejor línea: ', fmtLine(fens[idx - 1], uciLineToSan(fens[idx - 1], A.bestLines[idx - 1], 6))) : '',
     );

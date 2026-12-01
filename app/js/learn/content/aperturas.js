@@ -174,6 +174,8 @@ export const APERTURAS = {
   examSize: 10,
   examPass: 8,
   trainer: true,
+  parallel: true,      // no bloquea las unidades siguientes
+  noPlacement: true,   // el repertorio se aprende, no se convalida
   lessons: [
     {
       id: 'principios',

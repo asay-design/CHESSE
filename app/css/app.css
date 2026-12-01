@@ -385,3 +385,6 @@ button[disabled] { opacity: .45; cursor: default; }
 .board-tools .dot { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--text); }
 @media (pointer: coarse) { .board-tools { display: flex; } }
 .pre-info { color: var(--sky); font-weight: 500; }
+
+.lesson-link, .tip-links a { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; text-decoration: none; margin-top: 6px; }
+.tip-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }

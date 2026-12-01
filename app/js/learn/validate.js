@@ -56,9 +56,10 @@ export function validateStep(s, where) {
     }
     case 'play':
       if (!c) { err('play sin fen'); break; }
-      if (!['mate', 'promote'].includes(s.goal)) err('objetivo desconocido ' + s.goal);
+      if (!['mate', 'promote', 'hold'].includes(s.goal)) err('objetivo desconocido ' + s.goal);
       if (c.isGameOver()) err('la posición ya ha terminado');
       break;
+    case 'puzzle': if (!s.themes?.length) err('puzzle sin temas'); break;
     case 'info': break;
     default: err('tipo desconocido ' + s.type);
   }
@@ -76,6 +77,7 @@ export function validateCourse(units = UNITS) {
       l.steps.forEach((s, i) => { count++; errs.push(...validateStep(s, `${l.id} paso ${i + 1}`)); });
       l.test.forEach((s, i) => { count++; errs.push(...validateStep(s, `${l.id} test ${i + 1}`)); });
       if (l.test.length + Math.min(l.puzzles?.count || 0, 4) < 5) errs.push(`${l.id}: menos de 5 preguntas de examen`);
+      for (const s of [...l.steps, ...l.test]) if (s.type === 'move' && s.lines) for (const L of s.lines) if (L.length !== s.moves.length) errs.push(`${l.id}: línea alternativa de distinta longitud`);
     }
   }
   return { checked: count, errors: errs };
@@ -97,6 +99,7 @@ export async function validateWithEngine(units = UNITS, { depth = 14 } = {}) {
         const ln = res?.lines[0];
         const where = `${l.id} ${kind} ${i + 1}`;
         if (!ln) { out.push(`${where}: sin análisis`); continue; }
+        if (s.goal === 'hold') { if (ln.mate != null ? ln.mate > 0 || ln.mate < 0 : Math.abs(ln.cp) > 120) out.push(`${where}: la posición no es de tablas (${ln.mate != null ? 'M' + ln.mate : ln.cp})`); continue; }
         if (ln.mate != null ? ln.mate <= 0 : ln.cp < 400) out.push(`${where}: la posición no está ganada (${ln.mate != null ? 'M' + ln.mate : ln.cp})`);
         if (s.goal === 'mate' && ln.mate != null && s.maxMoves && ln.mate > s.maxMoves - 2) out.push(`${where}: mate en ${ln.mate} y solo se permiten ${s.maxMoves} jugadas`);
         continue;
