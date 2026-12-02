@@ -49,7 +49,17 @@ export async function progressContext() {
 }
 
 /** Comprueba medallas nuevas; devuelve las recién ganadas. */
-export async function checkBadges(ctx) {
+// Las comprobaciones van en fila: si dos pantallas comprueban a la vez, la
+// segunda ya ve la medalla guardada por la primera y no la avisa otra vez.
+let queue = Promise.resolve();
+const shown = new Set();
+export function checkBadges(ctx) {
+  const run = queue.then(() => checkNow(ctx));
+  queue = run.catch(() => []);
+  return run;
+}
+
+async function checkNow(ctx) {
   ctx = ctx || await progressContext();
   const fresh = [];
   for (const b of BADGES) {
@@ -61,7 +71,7 @@ export async function checkBadges(ctx) {
 
 /** Aviso flotante por cada medalla nueva. */
 export function toastBadges(list) {
-  list.forEach((b, i) => setTimeout(() => {
+  list.filter((b) => !shown.has(b.id) && shown.add(b.id)).forEach((b, i) => setTimeout(() => {
     const t = document.createElement('div');
     t.className = 'toast';
     t.textContent = `Nueva medalla: ${b.name}`;

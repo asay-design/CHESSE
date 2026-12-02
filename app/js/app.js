@@ -12,6 +12,9 @@ import { viewProgress } from './views/progress.js';
 import { viewCoords } from './views/coords.js';
 import { reviewCount } from './puzzles.js';
 import { svgIcon } from './icons.js';
+import { applyTheme } from './theme.js';
+
+applyTheme();
 
 $$('[data-icon]').forEach((el) => { el.innerHTML = svgIcon(el.dataset.icon); });
 

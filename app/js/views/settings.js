@@ -5,6 +5,7 @@ import { icon } from '../icons.js';
 import { analysisEngine, resetAnalysisEngine, canThread, cores } from '../engine.js';
 import { delayControl } from './play.js';
 import { mergeAll, shareBackup } from '../sync.js';
+import { applyTheme, BOARDS } from '../theme.js';
 
 const backupName = () => `chesse-copia-${new Date().toISOString().slice(0, 10)}.json`;
 
@@ -32,6 +33,9 @@ export function viewSettings(root) {
       h('div', { class: 'srow col' }, h('div', {}, 'Velocidad de respuesta del bot'), delayControl()),
       row('Notación', h('select', { onchange: (e) => localStorage.setItem('chesse:notation', e.target.value) },
         ...Object.entries({ es: 'Española (C, A, T, D, R)', fig: 'Figurines (♘ ♗ ♖ ♕ ♔)', en: 'Inglesa (N, B, R, Q, K)' }).map(([v, l]) => h('option', { value: v, selected: v === notation }, l)))),
+      row('Tema', sel('theme', { dark: 'Oscuro', light: 'Claro', auto: 'Como el sistema' }, applyTheme)),
+      row('Colores del tablero', sel('board', Object.fromEntries(Object.entries(BOARDS).map(([k, v]) => [k, v[0]])), applyTheme),
+        h('span', { class: 'swatches' }, ...Object.entries(BOARDS).map(([k, [, l, d]]) => h('span', { class: 'swatch', title: BOARDS[k][0], style: { background: `linear-gradient(135deg, ${l} 50%, ${d} 50%)` } })))),
       row('Sonido', sel('sound', { on: 'Activado', off: 'Desactivado' })),
       row('Coordenadas en el tablero', sel('coords', { on: 'Sí', off: 'No' })),
       row('Premove', sel('premove', { on: 'Activado', off: 'Desactivado' }), 'Mueve mientras piensa el bot; se juega en cuanto responde. Puedes encadenar varios.'),
