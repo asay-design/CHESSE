@@ -35,7 +35,7 @@ export function validateStep(s, where) {
     case 'square':
       if (!s.answer?.length) err('square sin respuesta');
       for (const sq of s.answer || []) if (!SQ.test(sq)) err('casilla inválida ' + sq);
-      if (c && /pieza|alfil|caballo|torre|dama|rey|peón/i.test(s.text) && !/casilla a la que/i.test(s.text)) {
+      if (c && /pieza|alfil|caballo|torre|dama|rey|peón/i.test(s.text) && !/casilla|hueco/i.test(s.text)) {
         for (const sq of s.answer) if (!c.get(sq)) err('la respuesta ' + sq + ' está vacía');
       }
       break;

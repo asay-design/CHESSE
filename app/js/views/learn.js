@@ -47,7 +47,7 @@ export async function viewLearn(root) {
   const goal = h('a', { class: 'card goal-link', href: '#/progress', title: 'Mi progreso' }, dailyGoalCard(st, goalStreak(st), true),
     h('div', { class: 'muted small goal-more' }, 'Ver mi progreso, medallas y minijuego', icon('next')));
 
-  const units = UNITS.map((u, ui) => {
+  const units = UNITS.flatMap((u, ui) => {
     const us = S.units[u.id];
     const nodes = u.lessons.map((l, li) => {
       const ls = S.lessons[l.id];
@@ -67,7 +67,7 @@ export async function viewLearn(root) {
         h('span', { class: 'muted small' }, us.testedOut ? 'Superada en la prueba de nivel' : `${u.examSize} preguntas · apruebas con ${u.examPass}` + (us.examBest ? ` · mejor: ${Math.round(us.examBest * 100)}%` : ''))),
     ];
     nodes.push(us.examOpen ? h('a', { class: examCls, href: `#/learn/exam/${u.id}` }, ...examInner) : h('div', { class: examCls }, ...examInner));
-    return h('div', { class: 'card unit' + (us.open ? '' : ' locked') },
+    const card = h('div', { class: 'card unit' + (us.open ? '' : ' locked') },
       h('div', { class: 'unit-head' },
         h('span', { class: 'unit-ic' }, icon(us.open ? u.icon : 'lock')),
         h('div', { class: 'grow' }, h('div', { class: 'muted small' }, `Unidad ${ui + 1}`), h('h3', {}, u.title), h('div', { class: 'muted small' }, u.desc)),
@@ -75,6 +75,7 @@ export async function viewLearn(root) {
       h('div', { class: 'meter' }, h('span', { style: { width: Math.round(us.progress * 100) + '%' } })),
       u.trainer && us.open ? h('div', { class: 'actions' }, h('a', { class: 'button', href: '#/openings' }, icon('book'), 'Entrenador de repertorio')) : '',
       h('div', { class: 'lnodes' }, ...nodes));
+    return u.band ? [h('h3', { class: 'band' }, u.band), card] : [card];
   });
 
   const plan = await personalPlan();

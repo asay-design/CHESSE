@@ -6,10 +6,14 @@ import { TACTICA, MATES } from './content/tactica.js';
 import { APERTURAS, APERTURAS2 } from './content/aperturas.js';
 import { TACTICA2, ESTRATEGIA, FINALES2 } from './content/intermedio.js';
 import { FINALES } from './content/finales.js';
+import { TACTICA3, ESTRATEGIA2, FINALES3 } from './content/avanzado.js';
 import { Chess, tryMove } from '../util.js';
 import { loadPuzzles } from '../puzzles.js';
 
-export const UNITS = [PIEZAS, REGLAS, TACTICA, MATES, APERTURAS, FINALES, TACTICA2, ESTRATEGIA, APERTURAS2, FINALES2];
+export const UNITS = [PIEZAS, REGLAS, TACTICA, MATES, APERTURAS, FINALES, TACTICA2, ESTRATEGIA, APERTURAS2, FINALES2, TACTICA3, ESTRATEGIA2, FINALES3];
+PIEZAS.band = 'Nivel inicial · hasta 800';
+TACTICA2.band = 'Nivel intermedio · 800-1300';
+TACTICA3.band = 'Nivel avanzado · 1300-1600';
 
 /** Convierte un puzzle de Lichess en un paso 'move' (el primer movimiento es del rival). */
 export function puzzleToStep(p) {

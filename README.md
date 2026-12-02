@@ -4,6 +4,7 @@ Ajedrez personal, gratuito y **sin conexión**, para el ordenador y el móvil An
 
 - **Aprende desde cero** con una ruta por unidades: lecciones interactivas cortas (explicación, "recoge las estrellas", haz la jugada, preguntas), un **mini-examen** al final de cada lección (de 1 a 3 estrellas; con un 70 % se desbloquea la siguiente), un **examen por unidad**, **repasos espaciados** a los 3, 7 y 30 días y una **prueba de nivel** para saltarte lo que ya sabes.
 - **Nivel intermedio (800-1300)**: unidades de **Táctica intermedia** (desviación, atracción, eliminar al defensor, jugada intermedia, rayos X, sacrificios, mate en 3, jugadas tranquilas), **Estrategia del medio juego** (puestos avanzados, peor pieza, columnas y séptima, estructura de peones, cuándo cambiar), **Finales de torres y peones** (Lucena y Philidor jugados contra Stockfish) y **Aperturas II**.
+- **Nivel avanzado (1300-1600)**: **Táctica avanzada** (descubiertas, jaque doble, peones avanzados, mates en 3 y 4, método de jugadas candidatas), **Estrategia avanzada** (alfil contra caballo, casillas débiles y peones retrasados, ataque al rey, profilaxis) y **Finales avanzados** (casillas clave, alfil del color equivocado, zugzwang y triangulación, peón pasado alejado), con puzzles reales de 1300-1600 y finales jugados contra Stockfish.
 - **Aperturas**: repertorio de **Escocesa** con blancas y **Caro-Kann** con negras (15 líneas comentadas jugada a jugada, con los planes típicos de cada apertura). Se aprenden en el curso y se repasan en el **entrenador de repertorio**, al estilo Chessable: primero con flechas y explicaciones, luego de memoria con repetición espaciada (1, 3, 7, 14, 30 y 60 días). Al terminar una línea puedes jugarla contra el bot desde esa posición. Y en **Jugar → Apertura: Mi repertorio** (o el botón *Jugar contra el bot* de cada repertorio) juegas la partida completa: el bot sigue tus líneas, te avisa si te sales de la teoría y te dice cuándo termina el libro.
 - **Finales básicos**: mate con dama y con torre, regla del cuadrado y oposición, **jugando contra Stockfish** hasta conseguir el objetivo (con aviso de ahogado).
 - **Progreso**: objetivo diario (1 lección o repaso, 5 puzzles y 1 partida) con racha, XP por día, estadísticas, 14 medallas y un minijuego de coordenadas para entrenar la visión del tablero.
@@ -110,7 +111,7 @@ app/                     la app (HTML + JS sin compilación)
   index.html, sw.js, manifest.webmanifest
   js/                    lógica (motor, tablero, bot, análisis, profesor, puzzles, escalera, coach)
   js/learn/              curso: progreso, reproductor de lecciones, medallas
-  js/learn/content/      contenido de las 6 unidades (fundamentos, táctica, aperturas, finales)
+  js/learn/content/      contenido de las 13 unidades (fundamentos, táctica, aperturas, finales, intermedio, avanzado)
   js/views/              pantallas
   js/dev/                herramientas de prueba (conductor automático de lecciones)
   vendor/stockfish/      Stockfish 19 lite en WASM: multihilo (1,7 MB) y de un hilo (1,8 MB) como respaldo
