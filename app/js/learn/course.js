@@ -7,10 +7,11 @@ import { APERTURAS, APERTURAS2 } from './content/aperturas.js';
 import { TACTICA2, ESTRATEGIA, FINALES2 } from './content/intermedio.js';
 import { FINALES } from './content/finales.js';
 import { TACTICA3, ESTRATEGIA2, FINALES3 } from './content/avanzado.js';
+import { CURSO_ESCOCESA, CURSO_CARO } from './content/cursos-aperturas.js';
 import { Chess, tryMove } from '../util.js';
 import { loadPuzzles } from '../puzzles.js';
 
-export const UNITS = [PIEZAS, REGLAS, TACTICA, MATES, APERTURAS, FINALES, TACTICA2, ESTRATEGIA, APERTURAS2, FINALES2, TACTICA3, ESTRATEGIA2, FINALES3];
+export const UNITS = [PIEZAS, REGLAS, TACTICA, MATES, APERTURAS, FINALES, TACTICA2, ESTRATEGIA, APERTURAS2, FINALES2, TACTICA3, ESTRATEGIA2, FINALES3, CURSO_ESCOCESA, CURSO_CARO];
 PIEZAS.band = 'Nivel inicial · hasta 800';
 TACTICA2.band = 'Nivel intermedio · 800-1300';
 TACTICA3.band = 'Nivel avanzado · 1300-1600';
@@ -66,10 +67,11 @@ export function computeStatus(state) {
     const us = state.units[u.id] || {};
     let prevPassed = true;
     let passedCount = 0;
+    const uOpen = unitOpen || !!u.alwaysOpen; // los cursos de apertura están siempre abiertos
     for (const l of u.lessons) {
       const ls = state.lessons[l.id] || {};
       const passed = !!ls.passedAt;
-      const open = unitOpen && prevPassed;
+      const open = uOpen && prevPassed;
       out.lessons[l.id] = { open, passed, stars: ls.stars || 0, review: ls.review, testedOut: ls.testedOut };
       if (open && !passed && !out.next) out.next = { kind: 'lesson', id: l.id, title: l.title };
       if (passed) passedCount++;
@@ -77,8 +79,8 @@ export function computeStatus(state) {
       out.total++;
       if (passed) out.done++;
     }
-    const examOpen = unitOpen && passedCount === u.lessons.length;
-    out.units[u.id] = { open: unitOpen, passed: !!us.passed, examOpen, examBest: us.examBest || 0, progress: passedCount / u.lessons.length, testedOut: us.testedOut };
+    const examOpen = uOpen && passedCount === u.lessons.length;
+    out.units[u.id] = { open: uOpen, passed: !!us.passed, examOpen, examBest: us.examBest || 0, progress: passedCount / u.lessons.length, testedOut: us.testedOut };
     if (examOpen && !us.passed && !out.next) out.next = { kind: 'exam', id: u.id, title: `Examen: ${u.title}` };
     unitOpen = unitOpen && (!!us.passed || !!u.parallel);
   }

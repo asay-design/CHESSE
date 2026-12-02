@@ -99,14 +99,23 @@ export async function viewOpenings(root) {
         due.length ? h('a', { class: 'button', href: `#/openings/review/${rep.id}` }, icon('repeat'), 'Repasar', h('b', { class: 'pill' }, due.length)) : '',
         h('button', { title: 'Partida completa: el bot juega las líneas de este repertorio', onclick: () => playRep(rep.id) }, icon('pawn'), 'Jugar contra el bot')),
       h('details', { class: 'rep-stats-wrap' }, h('summary', {}, icon('chart'), ' Tus partidas con este repertorio', stats[rep.id]?.games ? h('b', { class: 'pill' }, stats[rep.id].games) : ''), statsBlock(rep, stats[rep.id])),
-      h('div', { class: 'lnodes' }, ...rep.lines.map((l) => {
-        const s = lineStatus(st, l.id);
-        return h('div', { class: 'lnode line-' + s.cls },
-          h('span', { class: 'lcircle' }, s.cls === 'new' ? icon('plus') : s.cls === 'due' ? icon('repeat') : icon('check')),
-          h('span', { class: 'ltext' }, h('strong', {}, l.name), h('span', { class: 'muted small' }, s.label)),
-          h('a', { class: 'button', href: `#/openings/${st.lines[l.id]?.learned ? 'review' : 'learn'}/${l.id}`, title: 'Practicar' }, icon('target')),
-          h('button', { title: 'Jugar desde el final de la línea contra el bot', onclick: () => playFrom(l.id) }, icon('pawn')));
-      })));
+      ...rep.chapters.map((ch) => {
+        const ls = rep.lines.filter((l) => l.chapter === ch.id);
+        const done = ls.filter((l) => st.lines[l.id]?.learned).length;
+        return h('details', { class: 'chapter', open: ls.some((l) => lineStatus(st, l.id).cls === 'due') || (done > 0 && done < ls.length) },
+          h('summary', {},
+            h('span', { class: 'grow' }, h('strong', {}, ch.name), h('span', { class: 'muted small' }, ' · ' + ch.desc)),
+            h('span', { class: 'muted small' }, `${done}/${ls.length}`)),
+          h('div', { class: 'actions' }, h('a', { class: 'button', href: `#/learn/lesson/curso-${ch.id}` }, icon('cap'), 'Lección del curso')),
+          h('div', { class: 'lnodes' }, ...ls.map((l) => {
+            const s = lineStatus(st, l.id);
+            return h('div', { class: 'lnode line-' + s.cls },
+              h('span', { class: 'lcircle' }, s.cls === 'new' ? icon('plus') : s.cls === 'due' ? icon('repeat') : icon('check')),
+              h('span', { class: 'ltext' }, h('strong', {}, l.name, l.alt ? h('span', { class: 'muted small' }, ' · alternativa') : ''), h('span', { class: 'muted small' }, s.label)),
+              h('a', { class: 'button', href: `#/openings/${st.lines[l.id]?.learned ? 'review' : 'learn'}/${l.id}`, title: 'Practicar' }, icon('target')),
+              h('button', { title: 'Jugar desde el final de la línea contra el bot', onclick: () => playFrom(l.id) }, icon('pawn')));
+          })));
+      }));
   });
   root.replaceChildren(h('div', { class: 'learn' },
     h('div', { class: 'card' }, h('h2', {}, icon('book'), 'Tu repertorio'),

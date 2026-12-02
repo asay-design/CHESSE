@@ -3,22 +3,7 @@
 // lecciones del curso y el entrenador de repertorio (views/openings.js).
 import { Chess } from '../../util.js';
 
-const ESC_TRONCO = [
-  ['e4', 'Ocupas el centro y abres paso a la dama y al alfil de f1.'],
-  ['e5', 'Las negras también ocupan el centro.'],
-  ['Nf3', 'Desarrollas el caballo y atacas el peón de e5.'],
-  ['Nc6', 'Defienden el peón desarrollando un caballo.'],
-  ['d4', '¡La Escocesa! Atacas el centro enseguida: e5 queda atacado dos veces.'],
-  ['exd4', 'Las negras casi siempre capturan.'],
-  ['Nxd4', 'Recuperas el peón con un caballo bien centralizado.'],
-];
-
-const CARO_TRONCO = [
-  ['e4', 'Las blancas ocupan el centro.'],
-  ['c6', 'La Caro-Kann: preparas …d5 con un peón que lo apoya.'],
-  ['d4', 'Las blancas ocupan todo el centro.'],
-  ['d5', '¡Atacas el peón de e4! Es la idea de la Caro-Kann.'],
-];
+import { ESC_TRONCO, CARO_TRONCO, CHAPTERS, OLD_CHAPTER, OLD_ALT, EXTRA_LINES } from './lineas.js';
 
 export const REPERTOIRE = {
   escocesa: {
@@ -37,7 +22,7 @@ export const REPERTOIRE = {
       { id: 'esc-nxc6', name: 'Clásica: 4…Ac5 5.Cxc6', moves: [...ESC_TRONCO,
         ['Bc5', 'El alfil ataca a tu caballo de d4.'],
         ['Nxc6', 'Cambias caballos y evitas la presión sobre d4.'],
-        ['Qf6', '¡Amenazan mate en f2 con dama y alfil!'],
+        ['Qf6', '¡Amenazan Dxf2, con la dama apoyada por el alfil de c5!'],
         ['Qd2', 'Defiendes f2 por la segunda fila y tu caballo sigue atacando.'],
         ['dxc6', 'Recuperan la pieza.'],
         ['Nc3', 'Desarrollas. Luego Ad3 y enroque.']] },
@@ -173,6 +158,15 @@ function expand(line) {
     return { ply: i, san: m.san, uci: m.from + m.to + (m.promotion || ''), from: m.from, to: m.to, color: m.color, fen, fenAfter: c.fen(), comment };
   });
 }
+// Capítulos: las líneas antiguas reciben su capítulo, se añaden las nuevas y se
+// ordenan por capítulo (el orden del entrenador y de los cursos).
+for (const rep of Object.values(REPERTOIRE)) {
+  rep.chapters = CHAPTERS[rep.id];
+  for (const l of rep.lines) { l.chapter = OLD_CHAPTER[l.id]; if (OLD_ALT[l.id]) l.alt = true; }
+  rep.lines.push(...EXTRA_LINES[rep.id]);
+  const order = rep.chapters.map((c) => c.id);
+  rep.lines = rep.lines.map((l, i) => [l, i]).sort((a, b) => order.indexOf(a[0].chapter) - order.indexOf(b[0].chapter) || a[1] - b[1]).map(([l]) => l);
+}
 for (const rep of Object.values(REPERTOIRE)) for (const l of rep.lines) { l.plies = expand(l); l.rep = rep.id; }
 
 export function findLine(id) {
@@ -199,17 +193,67 @@ export function lineSteps(lineId, intro, fromPly = 0) {
   return steps;
 }
 
+/** Preguntas "¿qué juegas aquí en tu repertorio?" de un grupo de líneas. Si el
+ *  repertorio tiene dos jugadas en la misma posición (una alternativa), valen las dos. */
+function questionsFrom(rep, lines, minPly = 4) {
+  const byFen = new Map();
+  for (const l of lines) for (const p of l.plies) {
+    if (p.color !== rep.color || p.ply < minPly) continue;
+    const q = byFen.get(p.fen);
+    if (!q) byFen.set(p.fen, { type: 'move', fen: p.fen, orientation: rep.color, moves: [p.uci], alts: [], mateOk: false, repertoire: true, text: `${rep.name}: ¿qué juegas aquí según tu repertorio?`, explain: p.comment, success: p.comment, _alt: !!l.alt });
+    else if (p.uci !== q.moves[0] && !q.alts.includes(p.uci)) {
+      if (q._alt && !l.alt) { q.alts.push(q.moves[0]); q.moves = [p.uci]; q.explain = q.success = p.comment; q._alt = false; } else q.alts.push(p.uci);
+    }
+  }
+  return [...byFen.values()].map(({ _alt, alts, ...q }) => (alts.length ? { ...q, alts } : q));
+}
+
 /** Preguntas "¿qué juegas aquí en tu repertorio?" sacadas de las líneas. */
 export function lineQuestions(repId, level = 1) {
   const rep = REPERTOIRE[repId];
-  const seen = new Set();
-  const out = [];
-  for (const l of rep.lines.filter((x) => (x.level || 1) <= level)) for (const p of l.plies) {
-    if (p.color !== rep.color || p.ply < 4 || seen.has(p.fen)) continue;
-    seen.add(p.fen);
-    out.push({ type: 'move', fen: p.fen, orientation: rep.color, moves: [p.uci], mateOk: false, repertoire: true, text: `${rep.name}: ¿qué juegas aquí según tu repertorio?`, explain: p.comment, success: p.comment });
-  }
-  return out;
+  return questionsFrom(rep, rep.lines.filter((x) => (x.level || 1) <= level));
+}
+
+/** Preguntas de un capítulo (solo posiciones a partir de donde se separan sus líneas). */
+export function chapterQuestions(repId, chapterId) {
+  const rep = REPERTOIRE[repId];
+  const lines = rep.lines.filter((l) => l.chapter === chapterId);
+  return questionsFrom(rep, lines, Math.max(4, branchPly(lines) - 1));
+}
+
+/** Primera jugada en la que se separan las líneas de un grupo. */
+function branchPly(lines) {
+  if (lines.length < 2) return Math.max(0, lines[0].plies.length - 6);
+  let n = 0;
+  while (lines.every((l) => l.plies[n] && l.plies[n].uci === lines[0].plies[n].uci)) n++;
+  return n;
+}
+
+/** FEN de la posición donde empieza un capítulo (antes de la primera jugada que lo distingue). */
+export function chapterFen(repId, chapterId) {
+  const lines = REPERTOIRE[repId].lines.filter((l) => l.chapter === chapterId);
+  return lines[0].plies[Math.min(branchPly(lines), lines[0].plies.length - 1)].fen;
+}
+
+/** Pasos de lección de un capítulo: cada línea empieza donde se separa de las anteriores. */
+export function chapterSteps(repId, chapterId) {
+  const rep = REPERTOIRE[repId];
+  const lines = rep.lines.filter((l) => l.chapter === chapterId);
+  const steps = [];
+  lines.forEach((l, i) => {
+    let from = 0;
+    for (const prev of lines.slice(0, i)) {
+      let n = 0;
+      while (prev.plies[n] && l.plies[n] && prev.plies[n].uci === l.plies[n].uci) n++;
+      from = Math.max(from, n);
+    }
+    // empieza en una jugada del rival si se puede, para que se vea qué ha cambiado
+    if (from > 0 && l.plies[from]?.color === rep.color && l.plies[from - 1].color !== rep.color) from--;
+    from = Math.min(from, l.plies.length - 1);
+    const intro = `**${l.name}**${l.alt ? ' (alternativa)' : ''}`;
+    steps.push(...lineSteps(l.id, intro, from));
+  });
+  return steps;
 }
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';

@@ -450,3 +450,8 @@ ol.steps { margin: 4px 0 10px; padding-left: 20px; line-height: 1.6; }
 .piece-preview img { width: 36px; height: 36px; }
 .piece-preview img.lt { background: var(--light); }
 .piece-preview img.dk { background: var(--dark); }
+details.chapter { border-top: 1px solid var(--line); padding: 8px 0 2px; }
+details.chapter summary { cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 4px 2px; list-style: none; }
+details.chapter summary::before { content: '▸'; color: var(--muted); transition: transform .15s; }
+details.chapter[open] summary::before { transform: rotate(90deg); }
+details.chapter .actions { margin: 6px 0; }
