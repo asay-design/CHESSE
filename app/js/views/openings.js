@@ -9,6 +9,7 @@ import { REPERTOIRE, findLine } from '../learn/content/aperturas.js';
 import { store, settings } from '../store.js';
 import { addActivity } from '../learn/progress.js';
 import { san as fmtSan } from '../notation.js';
+import { newGame } from './play.js';
 
 const KEY = 'openings:state';
 const DAY = 86400000;
@@ -46,7 +47,8 @@ export async function viewOpenings(root) {
       h('div', { class: 'meter' }, h('span', { style: { width: Math.round((100 * learned) / rep.lines.length) + '%' } })),
       h('div', { class: 'actions' },
         next ? h('a', { class: 'button primary', href: `#/openings/learn/${next.id}` }, icon('plus'), 'Aprender: ' + next.name) : h('span', { class: 'hl' }, icon('trophy'), ' Todas las líneas aprendidas'),
-        due.length ? h('a', { class: 'button', href: `#/openings/review/${rep.id}` }, icon('repeat'), 'Repasar', h('b', { class: 'pill' }, due.length)) : ''),
+        due.length ? h('a', { class: 'button', href: `#/openings/review/${rep.id}` }, icon('repeat'), 'Repasar', h('b', { class: 'pill' }, due.length)) : '',
+        h('button', { title: 'Partida completa: el bot juega las líneas de este repertorio', onclick: () => playRep(rep.id) }, icon('pawn'), 'Jugar contra el bot')),
       h('div', { class: 'lnodes' }, ...rep.lines.map((l) => {
         const s = lineStatus(st, l.id);
         return h('div', { class: 'lnode line-' + s.cls },
@@ -60,6 +62,13 @@ export async function viewOpenings(root) {
     h('div', { class: 'card' }, h('h2', {}, icon('book'), 'Tu repertorio'),
       h('p', { class: 'muted' }, 'Aprende cada línea una vez con ayuda; después repásala de memoria. Las líneas que fallas vuelven antes; las que dominas, cada vez más tarde.')),
     ...cards));
+}
+
+/** Partida completa contra el bot siguiendo el libro del repertorio. */
+export async function playRep(repId) {
+  const g = newGame({ level: settings.get('botLevel'), userColor: REPERTOIRE[repId].color, time: 'inf', tc: null, coach: settings.get('coach') === 'on', rep: repId });
+  await store.set('current', g);
+  location.hash = '#/play';
 }
 
 /** Empieza una partida contra el bot desde el final de una línea. */

@@ -10,6 +10,8 @@ import { Coach } from '../coach.js';
 import { BOTS, botById, getLadder, ladderStatus, recordLadder } from '../ladder.js';
 import { addActivity } from '../learn/progress.js';
 import { rich } from '../learn/player.js';
+import { REPERTOIRE } from '../learn/content/aperturas.js';
+import { repForColor, bookState, pickBookMove } from '../book.js';
 
 // [minutos, incremento] · null = tiempo infinito
 const TIMES = { inf: null, '3+2': [3, 2], '5+0': [5, 0], '10+0': [10, 0], '15+10': [15, 10], '30+0': [30, 0] };
@@ -82,6 +84,7 @@ async function setupScreen(root) {
   let level = settings.get('botLevel');
   let color = settings.get('botColor');
   let time = settings.get('time');
+  let opening = settings.get('openingMode');
   if (time === 'sin') time = 'inf';
   const ladder = ladderStatus(await getLadder());
   let botId = settings.get('ladderBot');
@@ -130,6 +133,9 @@ async function setupScreen(root) {
     ladderEl, freeEl,
     h('label', {}, 'Juegas con'),
     seg({ w: 'Blancas', b: 'Negras', r: 'Al azar' }, () => color, (v) => { color = v; }),
+    h('label', {}, 'Apertura'),
+    seg({ free: ['pawn', 'Libre'], rep: ['book', 'Mi repertorio'] }, () => opening, (v) => { opening = v; settings.set('openingMode', v); }),
+    h('p', { class: 'muted small' }, 'Con «Mi repertorio», el bot juega las líneas que estudias: Escocesa si llevas blancas, Caro-Kann si llevas negras. Si te sales de la teoría, te avisa.'),
     h('label', {}, 'Ritmo'),
     seg(TIME_LABEL, () => time, (v) => { time = v; }, showCustom),
     custom,
@@ -141,7 +147,8 @@ async function setupScreen(root) {
       const userColor = color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : color;
       const tc = time === 'custom' ? [Math.max(1, +cMin.value || 10), Math.max(0, +cInc.value || 0)] : TIMES[time];
       const bot = mode === 'ladder' ? botById(botId) : null;
-      const g = newGame({ level: bot ? bot.level : level, botId: bot?.id || null, userColor, time: tc ? `${tc[0]}+${tc[1]}` : 'inf', tc, coach: coachBox.checked });
+      const g = newGame({ level: bot ? bot.level : level, botId: bot?.id || null, userColor, time: tc ? `${tc[0]}+${tc[1]}` : 'inf', tc, coach: coachBox.checked,
+        rep: opening === 'rep' ? repForColor(userColor)?.id : null });
       await store.set('current', g);
       await playEngine().newGame();
       gameScreen(root, g);
@@ -149,9 +156,9 @@ async function setupScreen(root) {
   ));
 }
 
-function newGame({ level, botId = null, userColor, time, tc, coach = false }) {
+export function newGame({ level, botId = null, userColor, time, tc, coach = false, rep = null }) {
   return {
-    id: uid(), level, botId, userColor, time, moves: [], startedAt: Date.now(), undos: 0, hints: 0, coachSaves: 0, coach,
+    id: uid(), level, botId, userColor, time, moves: [], startedAt: Date.now(), undos: 0, hints: 0, coachSaves: 0, coach, rep,
     tc: tc || null, clocks: tc ? { w: tc[0] * 60000, b: tc[0] * 60000 } : null, inc: tc ? tc[1] * 1000 : 0,
   };
 }
@@ -169,6 +176,17 @@ function gameScreen(root, g) {
   let destroyed = false;
   let hintLevel = 0;
   let coachBusy = false;
+  let learned = {};
+  const learnedReady = store.get('openings:state').then((s) => { learned = s?.lines || {}; });
+  /** Estado del libro del repertorio (null si la partida no usa repertorio). */
+  const book = () => (g.rep && !g.startFen ? bookState(g.rep, g.moves) : null);
+  const lineName = (ls) => (ls.length === 1 ? ls[0].name : REPERTOIRE[g.rep].name);
+  function bookEnded(after) {
+    const l = after.ended[0] || after.lines[0];
+    if (!l) return;
+    g.opening = l.name;
+    say([icon('book'), '¡Línea completada!'], `Has llegado al final de **${l.name}** sin salirte de la teoría. A partir de aquí ya no hay libro: aplica los planes de la línea.`);
+  }
 
   const boardWrap = h('div', { class: 'board-wrap' });
   const topBar = h('div', { class: 'player-bar' });
@@ -191,6 +209,8 @@ function gameScreen(root, g) {
   function showStatus() {
     if (g.result) return;
     status.textContent = chess.turn() === g.userColor ? 'Tu turno' : `${bot ? bot.name : 'El bot'} está pensando…`;
+    const bk = book();
+    if (bk?.next.length) status.append(h('span', { class: 'book-info' }, ' · ', icon('book'), ' Teoría: ' + lineName(bk.lines)));
     if (premove) status.append(h('span', { class: 'pre-info' }, ` · Premove: ${premove.from}→${premove.to} (clic fuera para cancelar)`));
   }
   function clearPremove() { premove = null; board.setPremove(null); }
@@ -273,6 +293,14 @@ function gameScreen(root, g) {
     hintLevel = Math.min(3, hintLevel + 1);
     g.hints++;
     persist();
+    const bk = book();
+    if (bk?.next.length) {
+      const o = bk.next[0];
+      say([icon('book'), 'Tu repertorio'], `Según tu repertorio juegas **${fmtSan(o.san)}**: ${o.comment}`);
+      board.setArrows([{ from: o.uci.slice(0, 2), to: o.uci.slice(2, 4), color: 'var(--good)' }]);
+      renderActions();
+      return;
+    }
     say([icon('bulb'), `Pista ${hintLevel}/3`], 'Pensando…');
     const fen = chess.fen();
     const r = await coach.hint(fen, hintLevel);
@@ -296,6 +324,7 @@ function gameScreen(root, g) {
 
   async function userMove(from, to, promotion) {
     const fenBefore = chess.fen();
+    const bkBefore = book();
     const m = tryMove(chess, { from, to, promotion });
     if (!m) return;
     const uci = m.from + m.to + (m.promotion || '');
@@ -306,7 +335,44 @@ function gameScreen(root, g) {
     hintLevel = 0;
     refresh(false);
     if (checkEnd()) { await persist(); return; }
-    if (g.coach) {
+    let theory = false;
+    if (bkBefore?.next.length) {
+      const exp = bkBefore.next.find((o) => o.uci === uci);
+      if (exp) {
+        theory = true;
+        const after = book();
+        if (!after.next.length) bookEnded(after);
+      } else {
+        playSound('bad');
+        const o = bkBefore.next[0];
+        board.setArrows([{ from: o.uci.slice(0, 2), to: o.uci.slice(2, 4), color: 'var(--good)' }]);
+        coachBusy = true; g.paused = true;
+        renderActions();
+        status.textContent = 'Esa jugada no es la de tu repertorio';
+        const decision = await new Promise((resolve) => {
+          say([icon('book'), 'Te has salido de tu repertorio'], `En **${lineName(bkBefore.lines)}** la teoría es **${fmtSan(o.san)}**: ${o.comment}`, [
+            h('div', { class: 'actions' },
+              h('button', { class: 'primary', onclick: () => resolve('back') }, icon('undo'), 'Jugar la teoría'),
+              h('button', { onclick: () => resolve('play') }, 'Seguir así')),
+          ]);
+        });
+        coachBusy = false; g.paused = false;
+        if (destroyed || g.result) return;
+        if (decision === 'back') {
+          chess.undo(); g.moves.pop(); applyClock(m.color, -1);
+          hush();
+          refresh(false);
+          board.setArrows([{ from: o.uci.slice(0, 2), to: o.uci.slice(2, 4), color: 'var(--good)' }]);
+          await persist();
+          return;
+        }
+        g.bookExit = { ply: g.moves.length - 1, by: 'user', expected: o.san, played: m.san };
+        g.opening = lineName(bkBefore.lines);
+        hush();
+        refresh(false);
+      }
+    }
+    if (g.coach && !theory) {
       coachBusy = true; g.paused = true;
       status.textContent = 'El profesor está mirando tu jugada…';
       renderActions();
@@ -352,7 +418,14 @@ function gameScreen(root, g) {
     const t0 = Date.now();
     let wait = botDelay(chess);
     if (g.clocks) wait = Math.min(wait, g.clocks[chess.turn()] * 0.05);
-    const uci = await botMove(playEngine(), fen, g.level, myToken, bot?.style);
+    let uci = null;
+    const bk = book();
+    if (bk?.next.length) {
+      await learnedReady;
+      uci = pickBookMove(bk.next, learned)?.uci;
+      wait = Math.min(wait, 900);
+    }
+    if (!uci) uci = await botMove(playEngine(), fen, g.level, myToken, bot?.style);
     const rest = wait - (Date.now() - t0);
     if (rest > 0) await new Promise((r) => setTimeout(r, rest));
     if (destroyed || myToken.cancelled || g.result || chess.fen() !== fen) return;
@@ -364,6 +437,7 @@ function gameScreen(root, g) {
     const pm = premove;
     premove = null;
     board.premove = null;
+    if (bk?.next.length) { const after = book(); if (!after.next.length) bookEnded(after); }
     refresh(true);
     await persist();
     if (checkEnd()) return;
@@ -381,6 +455,7 @@ function gameScreen(root, g) {
     if (chess.turn() !== g.userColor) { chess.undo(); g.moves.pop(); }
     else { chess.undo(); g.moves.pop(); if (g.moves.length && chess.turn() !== g.userColor) { chess.undo(); g.moves.pop(); } }
     g.undos++;
+    if (g.bookExit && g.moves.length <= g.bookExit.ply) { g.bookExit = null; g.opening = null; }
     clearPremove();
     hush(); hintLevel = 0;
     refresh(false);
@@ -429,7 +504,7 @@ function gameScreen(root, g) {
     chess.setHeader('Result', result);
     if (g.tc) chess.setHeader('TimeControl', `${g.tc[0] * 60}+${g.tc[1]}`);
     await saveGame({
-      id: g.id, date: g.startedAt, white, black, userColor: g.userColor, result, termination, botId: g.botId, startFen: g.startFen, opening: g.opening,
+      id: g.id, date: g.startedAt, white, black, userColor: g.userColor, result, termination, botId: g.botId, startFen: g.startFen, opening: g.opening, rep: g.rep, bookExit: g.bookExit || null,
       moves: g.moves, pgn: chess.pgn(), level: g.level, time: g.time, undos: g.undos, hints: g.hints, coachSaves: g.coachSaves, coached: !!g.coach, analysis: null,
     });
     await persist();
@@ -437,7 +512,8 @@ function gameScreen(root, g) {
   }
 
   function rematch() {
-    const ng = newGame({ level: g.level, botId: g.botId, userColor: g.startFen ? g.userColor : (g.userColor === 'w' ? 'b' : 'w'), time: g.time, tc: g.tc, coach: g.coach });
+    const keep = g.startFen || g.rep;
+    const ng = newGame({ level: g.level, botId: g.botId, userColor: keep ? g.userColor : (g.userColor === 'w' ? 'b' : 'w'), time: g.time, tc: g.tc, coach: g.coach, rep: g.rep });
     if (g.startFen) { ng.startFen = g.startFen; ng.opening = g.opening; }
     store.set('current', ng).then(() => gameScreen(root, ng));
   }
@@ -461,6 +537,7 @@ function gameScreen(root, g) {
   g.paused = false;
   refresh(false);
   if (bot && !g.moves.length) say([avatar(bot, 'small'), bot.name], bot.hello);
+  if (g.rep && !g.startFen && !g.moves.length) say([icon('book'), REPERTOIRE[g.rep].name], `El rival jugará las líneas de tu ${REPERTOIRE[g.rep].name}. Si te sales de la teoría te aviso; con **Pista** ves la jugada de tu repertorio.`);
   if (g.opening && !g.moves.length) say([icon('book'), g.opening], 'Partida desde el final de tu línea de repertorio. ¡A jugar el medio juego!');
   if (!checkEnd()) {
     if (chess.turn() !== g.userColor) botTurn();

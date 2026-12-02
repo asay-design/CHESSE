@@ -384,6 +384,8 @@ button[disabled] { opacity: .45; cursor: default; }
 .board-tools .bt-draw.on { background: var(--yellow); color: var(--yellow-ink); border-color: var(--yellow); }
 .board-tools .dot { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--text); }
 @media (pointer: coarse) { .board-tools { display: flex; } }
+.book-info { color: var(--yellow); }
+.book-info .i { width: 1em; height: 1em; vertical-align: -0.15em; }
 .pre-info { color: var(--sky); font-weight: 500; }
 
 .lesson-link, .tip-links a { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; text-decoration: none; margin-top: 6px; }
