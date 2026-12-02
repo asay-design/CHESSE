@@ -88,7 +88,7 @@ Tus partidas, tu progreso y tus puzzles **no se borran** al actualizar: están g
 
 ### Pasar el progreso entre ordenador y móvil
 
-Cada dispositivo guarda sus propios datos. Para moverlos, usa **Ajustes → Copia de seguridad → Exportar**, que genera un `.json`, y luego **Importar** en el otro dispositivo.
+Cada dispositivo guarda sus propios datos, sin servidor. Para pasarlos de uno a otro: **Ajustes → Pasar el progreso → Exportar** (o **Compartir copia** en el móvil, que abre el menú de compartir de Android), envía el `.json` como prefieras (Telegram, correo, Drive, cable) y en el otro dispositivo pulsa **Importar y fusionar**. La fusión junta lo de los dos: partidas de ambos, la mejor nota de cada lección, las medallas y los repasos; se puede repetir sin duplicar nada. **Importar y reemplazar** sustituye todo por la copia.
 
 ---
 

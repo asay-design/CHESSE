@@ -398,3 +398,4 @@ button[disabled] { opacity: .45; cursor: default; }
 .rep-stats .i { width: 1em; height: 1em; vertical-align: -0.15em; }
 .stat-lines { display: grid; gap: 4px; margin: 6px 0; }
 .stat-line { display: flex; gap: 8px; padding: 5px 8px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 0.9rem; }
+ol.steps { margin: 4px 0 10px; padding-left: 20px; line-height: 1.6; }

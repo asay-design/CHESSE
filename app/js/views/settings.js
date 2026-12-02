@@ -4,6 +4,9 @@ import { settings, exportAll, importAll, store } from '../store.js';
 import { icon } from '../icons.js';
 import { analysisEngine, resetAnalysisEngine, canThread, cores } from '../engine.js';
 import { delayControl } from './play.js';
+import { mergeAll, shareBackup } from '../sync.js';
+
+const backupName = () => `chesse-copia-${new Date().toISOString().slice(0, 10)}.json`;
 
 export function viewSettings(root) {
   const sel = (key, opts, onchange) => h('select', { onchange: (e) => { settings.set(key, e.target.value); onchange?.(); } },
@@ -36,11 +39,27 @@ export function viewSettings(root) {
         'Ordenador: clic derecho en una casilla para resaltarla; arrastra con clic derecho para dibujar una flecha. Con Mayús, verde; con Ctrl, azul; con Alt, amarillo. Clic izquierdo para borrar. Móvil: botón del lápiz debajo del tablero.')),
     ),
     h('div', { class: 'card' },
-      h('h3', {}, 'Copia de seguridad'),
-      h('p', { class: 'muted' }, 'Todo se guarda solo en este dispositivo. Exporta una copia para pasar tus partidas y tu progreso del ordenador al móvil o al revés.'),
+      h('h3', {}, 'Pasar el progreso a otro dispositivo'),
+      h('p', { class: 'muted' }, 'Todo se guarda solo en este dispositivo, sin servidor. Para llevar tus partidas y tu progreso del ordenador al móvil (o al revés):'),
+      h('ol', { class: 'muted small steps' },
+        h('li', {}, 'Aquí: pulsa ', h('strong', {}, 'Compartir copia'), ' (móvil) o ', h('strong', {}, 'Exportar'), ' (ordenador).'),
+        h('li', {}, 'Envía el archivo al otro dispositivo como prefieras: Telegram, correo, Drive, cable USB…'),
+        h('li', {}, 'Allí: Ajustes → ', h('strong', {}, 'Importar y fusionar'), '. Se junta con lo que ya había: no se pierde nada de ninguno de los dos.')),
       h('div', { class: 'actions' },
-        h('button', { onclick: async () => download(`chesse-copia-${new Date().toISOString().slice(0, 10)}.json`, await exportAll(), 'application/json') }, icon('download'), 'Exportar'),
-        h('label', { class: 'button' }, icon('upload'), 'Importar', h('input', { type: 'file', accept: '.json', hidden: true, onchange: async (e) => {
+        navigator.canShare ? h('button', { onclick: async () => {
+          try { if (!(await shareBackup(backupName(), await exportAll()))) msg.textContent = 'Este navegador no permite compartir archivos: usa Exportar.'; }
+          catch (err) { msg.textContent = 'Error: ' + err.message; }
+        } }, icon('upload'), 'Compartir copia') : '',
+        h('button', { onclick: async () => download(backupName(), await exportAll(), 'application/json') }, icon('download'), 'Exportar'),
+        h('label', { class: 'button primary' }, icon('upload'), 'Importar y fusionar', h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
+          try {
+            const r = await mergeAll(await e.target.files[0].text());
+            msg.textContent = `Copia fusionada: ${r.games} ${r.games === 1 ? 'partida nueva' : 'partidas nuevas'} y progreso combinado. Recargando…`;
+            setTimeout(() => location.reload(), 1500);
+          } catch (err) { msg.textContent = 'Error: ' + err.message; }
+        } })),
+        h('label', { class: 'button', title: 'Sustituye los datos de este dispositivo por los de la copia' }, icon('repeat'), 'Importar y reemplazar', h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
+          if (!confirm('Los datos de la copia sustituirán a los de este dispositivo. ¿Seguir?')) return;
           try { await importAll(await e.target.files[0].text()); msg.textContent = 'Copia importada. Recargando…'; setTimeout(() => location.reload(), 800); }
           catch (err) { msg.textContent = 'Error: ' + err.message; }
         } })),
