@@ -1,12 +1,13 @@
 // Entrenador de repertorio (estilo Chessable): aprende cada línea con flechas
 // y explicaciones, repásala de memoria con repetición espaciada y juega desde
 // el final de la línea contra el bot.
-import { Chess, h, tryMove, playSound, soundForMove, uid } from '../util.js';
+import { Chess, h, tryMove, playSound, soundForMove, uid, uciLineToSan } from '../util.js';
 import { Board } from '../board.js';
 import { icon } from '../icons.js';
 import { rich } from '../learn/player.js';
 import { REPERTOIRE, findLine } from '../learn/content/aperturas.js';
-import { store, settings } from '../store.js';
+import { store, settings, listGames } from '../store.js';
+import { matchGame } from '../book.js';
 import { addActivity } from '../learn/progress.js';
 import { san as fmtSan } from '../notation.js';
 import { newGame } from './play.js';
@@ -32,9 +33,57 @@ function lineStatus(st, id) {
   return { label: `Repaso en ${days} ${days === 1 ? 'día' : 'días'}`, cls: 'ok' };
 }
 
+// ---------------------------------------------------------------- estadísticas
+/** Resultados y desviaciones de tus partidas, agrupados por repertorio y línea. */
+export async function openingStats() {
+  const out = {};
+  for (const g of await listGames()) {
+    if (g.startFen || !g.userColor || !g.moves?.length) continue;
+    const m = matchGame(g.moves, g.userColor);
+    if (!m) continue;
+    const r = (out[m.rep.id] ||= { games: 0, w: 0, d: 0, l: 0, lines: {}, devs: {}, rivalDevs: 0, openErr: 0, analysed: 0 });
+    const won = (g.result === '1-0' && g.userColor === 'w') || (g.result === '0-1' && g.userColor === 'b');
+    const res = g.result === '1/2-1/2' ? 'd' : won ? 'w' : 'l';
+    r.games++; r[res]++;
+    const L = (r.lines[m.ambiguous ? '_' + m.depth : m.line.id] ||= { name: m.ambiguous ? `Tras ${moveNo(m.depth - 1)}${fmtSan(m.line.plies[m.depth - 1].san)} (antes de elegir variante)` : m.line.name, games: 0, w: 0, d: 0, l: 0 });
+    L.games++; L[res]++;
+    if (m.deviation?.by === 'tú') {
+      const played = uciLineToSan(undefined, g.moves.slice(0, m.deviation.ply + 1)).at(-1);
+      const k = `${m.deviation.ply}|${played}|${m.deviation.expected}`;
+      (r.devs[k] ||= { ply: m.deviation.ply, played, expected: m.deviation.expected, line: m.line, n: 0 }).n++;
+    } else if (m.deviation) r.rivalDevs++;
+    if (g.analysis?.moves) {
+      r.analysed++;
+      if (g.analysis.moves.some((x, i) => i < 24 && x.color === g.userColor && (x.cls === 'error' || x.cls === 'grave'))) r.openErr++;
+    }
+  }
+  return out;
+}
+
+const moveNo = (ply) => `${Math.floor(ply / 2) + 1}${ply % 2 ? '…' : '.'}`;
+
+function statsBlock(rep, r) {
+  if (!r?.games) return h('p', { class: 'muted small' }, 'Aún no hay partidas tuyas con este repertorio. Juega con «Mi repertorio» y aquí verás tus resultados por línea.');
+  const pct = Math.round((100 * (r.w + r.d / 2)) / r.games);
+  const devs = Object.values(r.devs).sort((a, b) => b.n - a.n);
+  const lines = Object.values(r.lines).sort((a, b) => b.games - a.games).slice(0, 4);
+  return h('div', { class: 'rep-stats' },
+    h('p', { class: 'small' }, h('strong', {}, `${r.games} ${r.games === 1 ? 'partida' : 'partidas'}`), ` · ${r.w} ${r.w === 1 ? 'ganada' : 'ganadas'}, ${r.d} tablas, ${r.l} ${r.l === 1 ? 'perdida' : 'perdidas'} · `, h('span', { class: 'hl' }, `${pct} %`),
+      r.analysed ? ` · errores en la apertura en ${r.openErr} de ${r.analysed} analizadas` : ''),
+    h('div', { class: 'stat-lines' }, ...lines.map((L) => h('div', { class: 'stat-line' },
+      h('span', { class: 'grow' }, L.name), h('span', { class: 'muted small' }, `${L.games} · ${L.w}-${L.d}-${L.l}`)))),
+    devs.length
+      ? h('p', { class: 'small' }, icon('book'), ` Te has salido de la teoría ${devs.reduce((a, d) => a + d.n, 0)} ${devs.length === 1 && devs[0].n === 1 ? 'vez' : 'veces'}. La más repetida: en la jugada ${moveNo(devs[0].ply)} jugaste `,
+        h('strong', {}, fmtSan(devs[0].played)), ' en vez de ', h('strong', {}, fmtSan(devs[0].expected)), devs[0].n > 1 ? ` (${devs[0].n} veces). ` : '. ',
+        h('a', { href: `#/openings/${'review'}/${devs[0].line.id}` }, 'Repasar esa línea'))
+      : h('p', { class: 'small muted' }, 'Nunca te has salido de la teoría. ¡Bien!'),
+    r.rivalDevs ? h('p', { class: 'small muted' }, `En ${r.rivalDevs} ${r.rivalDevs === 1 ? 'partida' : 'partidas'} fue el rival quien se salió de tus líneas.`) : '');
+}
+
 // ---------------------------------------------------------------- portada
 export async function viewOpenings(root) {
   const st = await getState();
+  const stats = await openingStats();
   const cards = Object.values(REPERTOIRE).map((rep) => {
     const learned = rep.lines.filter((l) => st.lines[l.id]?.learned).length;
     const due = rep.lines.filter((l) => lineStatus(st, l.id).cls === 'due');
@@ -49,6 +98,7 @@ export async function viewOpenings(root) {
         next ? h('a', { class: 'button primary', href: `#/openings/learn/${next.id}` }, icon('plus'), 'Aprender: ' + next.name) : h('span', { class: 'hl' }, icon('trophy'), ' Todas las líneas aprendidas'),
         due.length ? h('a', { class: 'button', href: `#/openings/review/${rep.id}` }, icon('repeat'), 'Repasar', h('b', { class: 'pill' }, due.length)) : '',
         h('button', { title: 'Partida completa: el bot juega las líneas de este repertorio', onclick: () => playRep(rep.id) }, icon('pawn'), 'Jugar contra el bot')),
+      h('details', { class: 'rep-stats-wrap' }, h('summary', {}, icon('chart'), ' Tus partidas con este repertorio', stats[rep.id]?.games ? h('b', { class: 'pill' }, stats[rep.id].games) : ''), statsBlock(rep, stats[rep.id])),
       h('div', { class: 'lnodes' }, ...rep.lines.map((l) => {
         const s = lineStatus(st, l.id);
         return h('div', { class: 'lnode line-' + s.cls },

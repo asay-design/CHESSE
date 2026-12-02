@@ -37,6 +37,7 @@ export function pickBookMove(next, learned = {}) {
  * Línea del repertorio que más se parece a una partida: la que coincide en más
  * jugadas. Devuelve { rep, line, depth, deviation } o null si no entra en el repertorio.
  * deviation: { ply, by: 'tú'|'rival', played, expected } cuando la partida se sale antes del final.
+ * ambiguous: la partida se salió antes de que las líneas se separen (no llegó a ninguna variante).
  */
 export function matchGame(moves, userColor) {
   let best = null;
@@ -45,11 +46,13 @@ export function matchGame(moves, userColor) {
     for (const line of rep.lines) {
       let d = 0;
       while (d < line.plies.length && d < moves.length && line.plies[d].uci === moves[d]) d++;
-      if (!best || d > best.depth || (d === best.depth && line.plies.length < best.line.plies.length)) best = { rep, line, depth: d };
+      if (!best || d > best.depth || (d === best.depth && line.plies.length < best.line.plies.length)) best = { rep, line, depth: d, ties: best?.depth === d ? best.ties + 1 : 1 };
+      else if (d === best.depth) best.ties++;
     }
   }
   if (!best || best.depth < 2) return null;
   const { line, depth } = best;
+  best.ambiguous = best.ties > 1;
   if (depth < line.plies.length && depth < moves.length) {
     const p = line.plies[depth];
     best.deviation = { ply: depth, by: p.color === userColor ? 'tú' : 'rival', played: moves[depth], expected: p.san };

@@ -391,3 +391,10 @@ button[disabled] { opacity: .45; cursor: default; }
 .lesson-link, .tip-links a { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; text-decoration: none; margin-top: 6px; }
 .tip-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .learn h3.band { margin: 18px 4px 2px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--yellow); }
+.rep-stats-wrap { margin: 10px 0 4px; }
+.rep-stats-wrap summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; display: flex; align-items: center; gap: 6px; }
+.rep-stats-wrap summary .i { width: 1.1em; height: 1.1em; }
+.rep-stats { padding: 6px 2px 0; }
+.rep-stats .i { width: 1em; height: 1em; vertical-align: -0.15em; }
+.stat-lines { display: grid; gap: 4px; margin: 6px 0; }
+.stat-line { display: flex; gap: 8px; padding: 5px 8px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 0.9rem; }

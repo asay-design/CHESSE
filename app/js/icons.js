@@ -44,6 +44,7 @@ const P = {
   pencil: 'M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4',
   lock: 'M6 11h12v9.5H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   home: 'M4 11 12 4l8 7 M6 9.5V20h12V9.5',
+  chart: 'M3 3v18h18 M8 16v-5 M13 16V8 M18 16v-9',
 };
 // Rellenos (estrella)
 const FILLED = {
