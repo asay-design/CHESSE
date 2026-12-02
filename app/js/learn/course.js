@@ -3,12 +3,13 @@
 //   examPuzzles?: {themes, max, count} }  (lecciones: puzzles?, practiceTheme?)
 import { PIEZAS, REGLAS } from './content/fundamentos.js';
 import { TACTICA, MATES } from './content/tactica.js';
-import { APERTURAS } from './content/aperturas.js';
+import { APERTURAS, APERTURAS2 } from './content/aperturas.js';
+import { TACTICA2, ESTRATEGIA, FINALES2 } from './content/intermedio.js';
 import { FINALES } from './content/finales.js';
 import { Chess, tryMove } from '../util.js';
 import { loadPuzzles } from '../puzzles.js';
 
-export const UNITS = [PIEZAS, REGLAS, TACTICA, MATES, APERTURAS, FINALES];
+export const UNITS = [PIEZAS, REGLAS, TACTICA, MATES, APERTURAS, FINALES, TACTICA2, ESTRATEGIA, APERTURAS2, FINALES2];
 
 /** Convierte un puzzle de Lichess en un paso 'move' (el primer movimiento es del rival). */
 export function puzzleToStep(p) {

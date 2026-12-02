@@ -55,6 +55,27 @@ export const REPERTOIRE = {
         ['Qxd4', 'La dama recupera la pieza y queda muy activa en el centro.'],
         ['Nf6', 'Desarrollan y atacan e4.'],
         ['e5', '¡El peón ataca al caballo y gana espacio! Está defendido por la dama.']] },
+      { id: 'esc-qf6', level: 2, name: '4…Df6 5.Ae3', moves: [...ESC_TRONCO,
+        ['Qf6', 'La dama ataca tu caballo de d4.'],
+        ['Be3', 'Lo defiendes desarrollando el alfil.'],
+        ['Bc5', 'Más presión sobre d4…'],
+        ['c3', '…y lo refuerzas con el peón. Es la misma estructura de la clásica.'],
+        ['Nge7', 'Desarrollan el caballo.'],
+        ['Bc4', 'Desarrollas el alfil y te preparas para enrocar: llegas a la línea clásica.']] },
+      { id: 'esc-bb4', level: 2, name: '4…Ab4+ 5.c3', moves: [...ESC_TRONCO,
+        ['Bb4+', 'Jaque con el alfil.'],
+        ['c3', 'Tapas con el peón y ganas tiempo atacando el alfil.'],
+        ['Bc5', 'El alfil se retira atacando d4.'],
+        ['Be3', 'Defiendes el caballo desarrollando.'],
+        ['Bb6', 'Se aparta para no perder tiempo si juegas Cxc6.'],
+        ['Bc4', 'Desarrollas y apuntas a f7. Luego, enroque.']] },
+      { id: 'esc-d6', level: 2, name: '4…d6 (sistema sólido)', moves: [...ESC_TRONCO,
+        ['d6', 'Las negras juegan de forma sólida.'],
+        ['Nc3', 'Desarrollas y controlas d5.'],
+        ['Nf6', 'Desarrollan.'],
+        ['Be2', 'Preparas el enroque.'],
+        ['Be7', 'Igual que tú.'],
+        ['O-O', 'Rey a salvo. Tienes más espacio en el centro.']] },
     ],
   },
   caro: {
@@ -112,6 +133,33 @@ export const REPERTOIRE = {
         ['Bxf3', 'Cambias: así no pierdes tiempo retirándote.'],
         ['Qxf3', 'La dama recupera.'],
         ['e6', 'Sólido: refuerzas d5 y abres el alfil de f8.']] },
+      { id: 'caro-fantasia', level: 2, name: 'Fantasía: 3.f3', moves: [...CARO_TRONCO,
+        ['f3', 'Variante Fantasía: las blancas sostienen e4 con un peón.'],
+        ['e6', 'Refuerzas d5 y preparas …c5 o …Ab4.'],
+        ['Nc3', 'Desarrollan defendiendo e4.'],
+        ['Bb4', 'Clavas el caballo y presionas e4.']] },
+      { id: 'caro-kia', level: 2, name: 'Ataque indio de rey: 2.d3', moves: [
+        ['e4', 'Las blancas ocupan el centro.'],
+        ['c6', 'La Caro-Kann.'],
+        ['d3', 'Sistema tranquilo: no buscan el centro con d4.'],
+        ['d5', 'Ocupas el centro igualmente.'],
+        ['Nd2', 'Defienden e4.'],
+        ['e5', 'Con dos peones en el centro, estás muy cómodo.'],
+        ['Ngf3', 'Atacan tu peón de e5.'],
+        ['Bd6', 'Lo defiendes desarrollando el alfil.'],
+        ['g3', 'Preparan el fianchetto.'],
+        ['Nf6', 'Desarrollas.'],
+        ['Bg2', 'El alfil en la gran diagonal.'],
+        ['O-O', 'Rey a salvo. Posición cómoda e igualada.']] },
+      { id: 'caro-avance-cc3', level: 2, name: 'Avance: 3.e5 Af5 4.Cc3', moves: [...CARO_TRONCO,
+        ['e5', 'Variante del avance.'],
+        ['Bf5', 'El alfil fuera antes de …e6.'],
+        ['Nc3', 'Las blancas desarrollan con idea de g4.'],
+        ['e6', 'Abres el alfil de f8.'],
+        ['g4', 'Persiguen a tu alfil con los peones.'],
+        ['Bg6', 'Se retira a una buena casilla.'],
+        ['Nge2', 'Preparan f4-f5.'],
+        ['c5', '¡El contraataque típico contra la base de la cadena (d4)!']] },
     ],
   },
 };
@@ -152,11 +200,11 @@ export function lineSteps(lineId, intro, fromPly = 0) {
 }
 
 /** Preguntas "¿qué juegas aquí en tu repertorio?" sacadas de las líneas. */
-export function lineQuestions(repId) {
+export function lineQuestions(repId, level = 1) {
   const rep = REPERTOIRE[repId];
   const seen = new Set();
   const out = [];
-  for (const l of rep.lines) for (const p of l.plies) {
+  for (const l of rep.lines.filter((x) => (x.level || 1) <= level)) for (const p of l.plies) {
     if (p.color !== rep.color || p.ply < 4 || seen.has(p.fen)) continue;
     seen.add(p.fen);
     out.push({ type: 'move', fen: p.fen, orientation: rep.color, moves: [p.uci], mateOk: false, repertoire: true, text: `${rep.name}: ¿qué juegas aquí según tu repertorio?`, explain: p.comment, success: p.comment });
@@ -165,6 +213,78 @@ export function lineQuestions(repId) {
 }
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+export const APERTURAS2 = {
+  id: 'aperturas2',
+  title: 'Aperturas II: profundiza tu repertorio',
+  desc: 'Más respuestas del rival en la Escocesa y la Caro-Kann, y los planes de cada una.',
+  icon: 'book',
+  examSize: 10,
+  examPass: 8,
+  trainer: true,
+  parallel: true,
+  noPlacement: true,
+  lessons: [
+    {
+      id: 'escocesa-3',
+      title: 'Escocesa: más defensas',
+      desc: '4…Df6, 4…Ab4+ y 4…d6.',
+      steps: [
+        ...lineSteps('esc-qf6', 'Si las negras atacan tu caballo con **4…Df6**, defiende con **5.Ae3** y refuérzalo con **c3**: llegas a la estructura clásica.', 7),
+        ...lineSteps('esc-bb4', 'Contra **4…Ab4+**, tapa con **5.c3**: ganas tiempo atacando al alfil.', 7),
+        ...lineSteps('esc-d6', 'Contra el sólido **4…d6**, desarrolla con calma y enroca: tendrás más espacio.', 7),
+      ],
+      test: lineQuestions('escocesa', 2),
+    },
+    {
+      id: 'planes-escocesa',
+      title: 'Planes en la Escocesa',
+      desc: 'Qué hacer después de la apertura.',
+      steps: [
+        { type: 'info', fen: 'r1b2rk1/ppppnppp/2n2q2/2b5/2BNP3/2P1B3/PP3PPP/RN1QK2R w KQ - 3 8', orientation: 'w', text: 'Tras la apertura, en la Escocesa tienes:\n• Un **caballo central en d4**: cuídalo (c3, Ae3) y no lo cambies sin motivo.\n• **Más espacio** con el peón de e4.\n\nPlanes típicos:\n1. **Enroque corto** y luego **f4-f5** para atacar en el flanco de rey.\n2. O **Dd2 y enroque largo**, atacando con los peones del flanco de rey.\n3. Si las negras juegan **…d5**, cambia en d5 y juega contra sus peones.' },
+        { type: 'quiz', text: 'En la Escocesa, ¿qué pieza blanca es muy importante cuidar?', options: ['El caballo central de d4', 'La torre de a1', 'El peón de h2'], answer: 0 },
+        { type: 'quiz', text: 'Un plan típico de ataque de las blancas es…', options: ['Enrocar y avanzar f4-f5', 'Mover el rey al centro', 'Cambiar la dama en la jugada 5'], answer: 0 },
+        { type: 'move', fen: 'r1b2rk1/ppppnppp/2n2q2/2b5/2BNP3/2P1B3/PP3PPP/RN1QK2R w KQ - 3 8', moves: ['e1g1'], accept: 'engine', text: 'Las negras ya han enrocado. Completa tu desarrollo: pon el rey a salvo.' },
+      ],
+      test: [
+        { type: 'quiz', text: 'Tras 1.e4 e5 2.Cf3 Cc6 3.d4 exd4 4.Cxd4, tu caballo en d4 está…', options: ['Centralizado y activo', 'En peligro siempre', 'Mal colocado'], answer: 0 },
+        { type: 'quiz', text: 'Si las negras rompen con …d5, una buena idea es…', options: ['Cambiar en d5 y jugar contra sus peones', 'Dejar que tomen en e4 sin hacer nada', 'Retirar el caballo a b3 siempre'], answer: 0 },
+        { type: 'quiz', text: 'Con enroque largo en la Escocesa, ¿qué sueles hacer?', options: ['Atacar con los peones del flanco de rey', 'Avanzar los peones de tu enroque', 'Cambiar todas las piezas'], answer: 0 },
+        { type: 'quiz', text: '¿Cuál es el refuerzo típico del caballo de d4?', options: ['c3 y Ae3', 'h4 y g4', 'a4 y b4'], answer: 0 },
+        { type: 'move', fen: 'r1b2rk1/ppppnppp/2n2q2/2b5/2BNP3/2P1B3/PP3PPP/RN1QK2R w KQ - 3 8', moves: ['e1g1'], accept: 'engine', text: 'Juega una jugada útil de desarrollo.' },
+      ],
+    },
+    {
+      id: 'caro-3',
+      title: 'Caro-Kann: otros sistemas',
+      desc: 'Fantasía, Ataque indio de rey y el avance con Cc3 y g4.',
+      steps: [
+        ...lineSteps('caro-fantasia', 'Contra la **Fantasía (3.f3)**, juega **…e6** y presiona e4 con **…Ab4**.', 4),
+        ...lineSteps('caro-kia', 'Contra el tranquilo **2.d3**, ocupa el centro con **…d5 y …e5**: estarás muy cómodo.', 2),
+        ...lineSteps('caro-avance-cc3', 'Si en el avance persiguen tu alfil con **g4**, retíralo a g6 y contraataca con **…c5**.', 6),
+      ],
+      test: lineQuestions('caro', 2),
+    },
+    {
+      id: 'planes-caro',
+      title: 'Planes en la Caro-Kann',
+      desc: 'Rupturas …c5 y …e5 y dónde van tus piezas.',
+      steps: [
+        { type: 'info', fen: 'rn1qkbnr/pp3ppp/4p3/2ppPb2/3P4/5N2/PPP1BPPP/RNBQ1RK1 b kq - 1 6', orientation: 'b', text: 'En la Caro-Kann tienes una posición **sólida**. Tus planes:\n• Alfil fuera (**Af5/Ag4**) antes de **…e6**.\n• Caballos a **d7** y **f6** (o e7 en el avance).\n• Rupturas: **…c5** contra la base de los peones blancos (d4) y, a veces, **…e5**.\n• Enroque corto normalmente; en la clásica a veces largo.' },
+        { type: 'quiz', text: 'En la Caro-Kann, ¿por qué sacas el alfil antes de jugar …e6?', options: ['Para que no quede encerrado detrás de tus peones', 'Porque es obligatorio', 'Para enrocar largo'], answer: 0 },
+        { type: 'quiz', text: 'En la variante del avance (3.e5), ¿cuál es tu ruptura típica?', options: ['…c5, atacando d4', '…g5', '…a5'], answer: 0 },
+        { type: 'move', fen: 'rn1qkbnr/pp3ppp/4p3/2ppPb2/3P4/5N2/PPP1BPPP/RNBQ1RK1 b kq - 1 6', moves: ['b8c6'], accept: 'engine', text: 'Juegas con negras: desarrolla una pieza presionando el centro.' },
+      ],
+      test: [
+        { type: 'quiz', text: 'Tu estructura en la Caro-Kann suele ser…', options: ['Sólida: peones en c6, d5 y e6', 'Muy agresiva con g5 y h5', 'Sin peones centrales'], answer: 0 },
+        { type: 'quiz', text: 'Contra 3.e5, después de …Af5 y …e6, el golpe típico es…', options: ['…c5', '…f6 siempre', '…Dh4'], answer: 0 },
+        { type: 'quiz', text: 'En la Caro-Kann tus caballos suelen ir a…', options: ['d7 y f6 (o e7)', 'a6 y h6', 'Se quedan en casa'], answer: 0 },
+        { type: 'quiz', text: '¿Cuándo juegas …e6 en la Caro-Kann?', options: ['Después de sacar el alfil de c8', 'En la primera jugada', 'Nunca'], answer: 0 },
+        { type: 'move', fen: 'rn1qkbnr/pp3ppp/4p3/2ppPb2/3P4/5N2/PPP1BPPP/RNBQ1RK1 b kq - 1 6', moves: ['b8c6'], accept: 'engine', text: 'Juegas con negras: una jugada útil de desarrollo.' },
+      ],
+    },
+  ],
+};
 
 export const APERTURAS = {
   id: 'aperturas',
