@@ -75,8 +75,10 @@ export async function viewProgress(root) {
           h('strong', { class: 'small' }, b.name),
           h('span', { class: 'muted small' }, got ? new Date(got).toLocaleDateString('es-ES') : b.desc));
       }))),
-    h('div', { class: 'card' }, h('h3', {}, icon('zap'), 'Minijuego'),
-      h('p', { class: 'muted' }, 'Coordenadas: toca la casilla que se pide. 30 segundos. Entrena la visión del tablero (y leer partidas).'),
-      h('a', { class: 'button primary', href: '#/learn/coords' }, icon('target'), 'Jugar a las coordenadas')),
+    h('div', { class: 'card' }, h('h3', {}, icon('zap'), 'Minijuegos'),
+      h('p', { class: 'muted' }, 'Coordenadas: toca la casilla que se pide en 30 segundos. Visualización: calcula jugadas sin mover las piezas, como en una partida de verdad.'),
+      h('div', { class: 'actions' },
+        h('a', { class: 'button primary', href: '#/learn/coords' }, icon('target'), 'Coordenadas'),
+        h('a', { class: 'button', href: '#/learn/visual' }, icon('eye'), 'Visualización'))),
   ));
 }

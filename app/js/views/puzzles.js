@@ -46,6 +46,7 @@ export async function viewPuzzlesHome(root) {
       h('a', { class: 'mode primary', href: '#/puzzles/play?mode=rated' }, h('strong', {}, icon('puzzle'), 'Puzzles'), h('span', {}, 'Puzzles a tu nivel. Suben o bajan tu rating.')),
       h('a', { class: 'mode', href: '#/puzzles/play?mode=review' }, h('strong', {}, icon('repeat'), `Repaso`, due.length ? h('b', { class: 'pill' }, due.length) : ''), h('span', {}, 'Los que fallaste y los errores de tus partidas, con repetición espaciada.')),
       h('a', { class: 'mode', href: '#/puzzles/play?mode=rush' }, h('strong', {}, icon('zap'), 'Contrarreloj'), h('span', {}, `3 minutos, 3 fallos. Récord: ${s.rushBest || 0}`)),
+      h('a', { class: 'mode', href: '#/learn/visual' }, h('strong', {}, icon('eye'), 'Visualización'), h('span', {}, 'Lee unas jugadas sin moverlas y encuentra la siguiente. Entrena el cálculo.')),
     ),
     h('div', { class: 'card' }, h('label', {}, 'Dificultad: '), diffSel),
     weak.length || fundamentals.length ? h('div', { class: 'card' },

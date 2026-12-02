@@ -444,3 +444,5 @@ ol.steps { margin: 4px 0 10px; padding-left: 20px; line-height: 1.6; }
 :root[data-theme="light"] .opt.wrong { background: #f6dfda; }
 :root[data-theme="light"] .stat-line { background: rgba(0, 0, 0, .04); }
 :root[data-theme="light"] .toast { box-shadow: 0 6px 20px rgba(20, 50, 46, .25); }
+.visual-prompt p { margin: 8px 0; }
+.visual-line { font: 600 1.15em ui-monospace, monospace; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--yellow); }

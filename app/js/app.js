@@ -10,6 +10,7 @@ import { dueLessonReviews } from './learn/progress.js';
 import { viewOpenings, viewTrain, dueLines } from './views/openings.js';
 import { viewProgress } from './views/progress.js';
 import { viewCoords } from './views/coords.js';
+import { viewVisual } from './views/visual.js';
 import { reviewCount } from './puzzles.js';
 import { svgIcon } from './icons.js';
 import { applyTheme } from './theme.js';
@@ -39,6 +40,7 @@ async function route() {
         else if (seg[1] === 'review') cleanup = await viewReview(main);
         else if (seg[1] === 'placement') cleanup = await viewPlacement(main);
         else if (seg[1] === 'coords') cleanup = await viewCoords(main);
+        else if (seg[1] === 'visual') cleanup = await viewVisual(main);
         else cleanup = await viewLearn(main);
         break;
       case 'progress': cleanup = await viewProgress(main); break;
