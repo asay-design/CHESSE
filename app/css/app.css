@@ -93,6 +93,7 @@ button.primary:hover, .button.primary:hover { background: var(--yellow-soft); }
 button.danger { color: var(--coral); }
 button.wide { width: 100%; padding: 14px; font-size: 1.1em; margin-top: 18px; }
 input[type=number] { font: inherit; width: 5em; padding: 6px 8px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+input[type=text] { font: inherit; padding: 8px 10px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
 textarea { width: 100%; font: 13px ui-monospace, monospace; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
 input[type=range] { width: 100%; accent-color: var(--yellow); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; }
@@ -399,3 +400,7 @@ button[disabled] { opacity: .45; cursor: default; }
 .stat-lines { display: grid; gap: 4px; margin: 6px 0; }
 .stat-line { display: flex; gap: 8px; padding: 5px 8px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 0.9rem; }
 ol.steps { margin: 4px 0 10px; padding-left: 20px; line-height: 1.6; }
+.row-inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.row-inline input[type=text] { flex: 1 1 160px; min-width: 0; }
+.batch { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 10px; }
+.batch > div { flex-basis: 100%; }
