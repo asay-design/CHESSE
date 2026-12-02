@@ -202,18 +202,18 @@ function gameScreen(root, g) {
     onMove: (from, to, promotion) => userMove(from, to, promotion),
     // premove: mientras piensa el bot puedes dejar preparada tu jugada
     premovable: () => (!g.result && !coachBusy && chess.turn() !== g.userColor && settings.get('premove') !== 'off' ? g.userColor : null),
-    onPremove: (from, to, promotion) => { premove = { from, to, promotion }; showStatus(); },
-    onPremoveCancel: () => { premove = null; showStatus(); },
+    onPremove: () => showStatus(),
+    onPremoveCancel: () => showStatus(),
   });
-  let premove = null;
   function showStatus() {
     if (g.result) return;
     status.textContent = chess.turn() === g.userColor ? 'Tu turno' : `${bot ? bot.name : 'El bot'} está pensando…`;
     const bk = book();
     if (bk?.next.length) status.append(h('span', { class: 'book-info' }, ' · ', icon('book'), ' Teoría: ' + lineName(bk.lines)));
-    if (premove) status.append(h('span', { class: 'pre-info' }, ` · Premove: ${premove.from}→${premove.to} (clic fuera para cancelar)`));
+    const q = board.premoves;
+    if (q.length) status.append(h('span', { class: 'pre-info' }, ` · ${q.length > 1 ? `${q.length} premoves` : 'Premove'}: ${q.map((p) => `${p.from}→${p.to}`).join(', ')} (clic fuera para cancelar)`));
   }
-  function clearPremove() { premove = null; board.setPremove(null); }
+  function clearPremove() { board.setPremove(null); }
 
   root.replaceChildren(h('div', { class: 'layout' },
     h('div', { class: 'board-col' }, topBar, boardWrap, botBar),
@@ -360,6 +360,7 @@ function gameScreen(root, g) {
         if (destroyed || g.result) return;
         if (decision === 'back') {
           chess.undo(); g.moves.pop(); applyClock(m.color, -1);
+          clearPremove();
           hush();
           refresh(false);
           board.setArrows([{ from: o.uci.slice(0, 2), to: o.uci.slice(2, 4), color: 'var(--good)' }]);
@@ -390,6 +391,7 @@ function gameScreen(root, g) {
         });
         if (decision === 'back') {
           chess.undo(); g.moves.pop(); applyClock(m.color, -1);
+          clearPremove();
           g.coachSaves++;
           coachBusy = false; g.paused = false;
           hush();
@@ -434,17 +436,22 @@ function gameScreen(root, g) {
     g.moves.push(m.from + m.to + (m.promotion || ''));
     applyClock(m.color);
     soundForMove(m, chess);
-    const pm = premove;
-    premove = null;
-    board.premove = null;
+    const pm = board.premoves[0] || null;
     if (bk?.next.length) { const after = book(); if (!after.next.length) bookEnded(after); }
     refresh(true);
     await persist();
     if (checkEnd()) return;
     if (pm) {
       const test = new Chess(chess.fen());
-      if (tryMove(test, pm)) { await new Promise((r) => setTimeout(r, 80)); if (!destroyed && !g.result) userMove(pm.from, pm.to, pm.promotion); return; }
-      status.append(h('span', { class: 'pre-info' }, ' · Premove cancelado: ya no era legal'));
+      if (tryMove(test, pm)) {
+        board.premoves = board.premoves.slice(1);
+        await new Promise((r) => setTimeout(r, 80));
+        if (!destroyed && !g.result) userMove(pm.from, pm.to, pm.promotion);
+        return;
+      }
+      const n = board.premoves.length;
+      board.setPremove(null);
+      status.append(h('span', { class: 'pre-info' }, n > 1 ? ` · Premoves cancelados: ${pm.from}→${pm.to} ya no era legal` : ' · Premove cancelado: ya no era legal'));
     }
     if (g.coach) coach.prepare(chess.fen());
   }
@@ -478,7 +485,7 @@ function gameScreen(root, g) {
     if (g.result) return;
     g.result = result;
     g.termination = termination;
-    premove = null; board.setPremove(null);
+    board.setPremove(null);
     clearInterval(tickTimer);
     if (token) playEngine().cancel(token);
     coach.stop();

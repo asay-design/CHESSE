@@ -27,7 +27,7 @@ export class Board {
    *  movable(): color que puede mover ('w' | 'b' | 'both' | null)
    *  onMove(from, to, promotion): llamado con una jugada legal
    *  premovable(): color que puede hacer premove ahora (o null)
-   *  onPremove(from, to, promotion) / onPremoveCancel()
+   *  onPremove(from, to, promotion) / onPremoveCancel()   (premoves encadenados: board.premoves)
    *  annotate: false para desactivar flechas y resaltados del usuario
    */
   constructor(container, opts = {}) {
@@ -36,7 +36,7 @@ export class Board {
     this.chess = new Chess();
     this.selected = null;
     this.selPremove = false;
-    this.premove = null;
+    this.premoves = [];
     this.lastMove = null;
     this.arrows = [];
     this.marks = {};
@@ -79,8 +79,31 @@ export class Board {
   setArrows(arrows) { this.arrows = arrows || []; this._drawArrows(); }
   /** marks: {e4: 'good' | 'bad' | 'hint'} */
   setMarks(marks) { this.marks = marks || {}; this.render(); }
-  /** Premove pendiente {from, to} o null. */
-  setPremove(pm) { this.premove = pm; this.render(); }
+  /** Primer premove pendiente {from, to, promotion} o null (asignar null los borra todos). */
+  get premove() { return this.premoves[0] || null; }
+  set premove(v) { this.premoves = v ? [v] : []; }
+  /** Fija la cola de premoves (uno, una lista o null). */
+  setPremove(pm) { this.premoves = pm ? (Array.isArray(pm) ? pm : [pm]) : []; this.render(); }
+
+  /** Posición con los premoves aplicados: así se dibujan y se pueden encadenar. */
+  _view() {
+    if (!this.premoves.length) return this.chess;
+    const v = new Chess(this.chess.fen(), { skipValidation: true });
+    for (const pm of this.premoves) {
+      const p = v.get(pm.from);
+      if (!p) break;
+      v.remove(pm.from);
+      if (p.type === 'k' && Math.abs(FILES.indexOf(pm.to[0]) - FILES.indexOf(pm.from[0])) === 2) {
+        const short = pm.to[0] === 'g';
+        const rf = (short ? 'h' : 'a') + pm.from[1], rt = (short ? 'f' : 'd') + pm.from[1];
+        const rook = v.get(rf);
+        if (rook) { v.remove(rf); v.put(rook, rt); }
+      }
+      v.remove(pm.to);
+      v.put(pm.promotion ? { type: pm.promotion, color: p.color } : p, pm.to);
+    }
+    return v;
+  }
   clearDrawings() { this.userArrows = []; this.userMarks = {}; this.render(); }
 
   _sqAt(row, col) {
@@ -98,7 +121,8 @@ export class Board {
   render() {
     const frag = document.createDocumentFragment();
     let dests = [];
-    if (this.selected) dests = this.selPremove ? premoveDests(this.chess, this.selected) : this.chess.moves({ square: this.selected, verbose: true }).map((m) => m.to);
+    const view = this._view();
+    if (this.selected) dests = this.selPremove ? premoveDests(view, this.selected) : this.chess.moves({ square: this.selected, verbose: true }).map((m) => m.to);
     const checkSq = this.chess.inCheck() ? this._kingSquare(this.chess.turn()) : null;
     const showCoords = this.opts.coords !== false && localStorage.getItem('chesse:coords') !== 'off';
     for (let row = 0; row < 8; row++) {
@@ -107,13 +131,13 @@ export class Board {
         const light = (FILES.indexOf(sq[0]) + +sq[1]) % 2 === 0; // a1 oscura, h1 clara
         const cls = ['sq', light ? 'light' : 'dark'];
         if (this.lastMove && (this.lastMove.from === sq || this.lastMove.to === sq)) cls.push('last');
-        if (this.premove && (this.premove.from === sq || this.premove.to === sq)) cls.push('pre');
+        if (this.premoves.some((pm) => pm.from === sq || pm.to === sq)) cls.push('pre');
         if (this.selected === sq) cls.push(this.selPremove ? 'sel pre-sel' : 'sel');
         if (checkSq === sq) cls.push('check');
         if (this.marks[sq]) cls.push('mark-' + this.marks[sq]);
         if (this.userMarks[sq]) cls.push('umark', 'umark-' + this.userMarks[sq]);
         const d = h('div', { class: cls.join(' '), 'data-sq': sq });
-        const p = this.chess.get(sq);
+        const p = view.get(sq);
         if (p) d.append(h('img', { class: 'piece', src: `assets/pieces/${p.color}${p.type.toUpperCase()}.svg`, draggable: 'false', alt: '' }));
         if (dests.includes(sq)) d.append(h('span', { class: (p && !this.selPremove ? 'dest capture' : 'dest') + (this.selPremove ? ' pre-dest' : '') }));
         if (showCoords) {
@@ -201,7 +225,7 @@ export class Board {
   }
 
   _canPremove(sq) {
-    const p = this.chess.get(sq);
+    const p = this._view().get(sq);
     const c = this.opts.premovable?.();
     return !!(p && c && p.color === c);
   }
@@ -352,10 +376,11 @@ export class Board {
     if (this.selPremove) {
       this.selected = null;
       this.selPremove = false;
-      if (!premoveDests(this.chess, from).includes(to)) { this.render(); return; }
-      const p = this.chess.get(from);
+      const view = this._view();
+      if (!premoveDests(view, from).includes(to) || this.premoves.length >= 8) { this.render(); return; }
+      const p = view.get(from);
       const promotion = p?.type === 'p' && (to[1] === '8' || to[1] === '1') ? 'q' : undefined;
-      this.premove = { from, to, promotion };
+      this.premoves = [...this.premoves, { from, to, promotion }];
       this.render();
       this.opts.onPremove?.(from, to, promotion);
       return;
