@@ -5,7 +5,7 @@ import { icon } from '../icons.js';
 import { analysisEngine, resetAnalysisEngine, canThread, cores } from '../engine.js';
 import { delayControl } from './play.js';
 import { mergeAll, shareBackup } from '../sync.js';
-import { applyTheme, BOARDS } from '../theme.js';
+import { applyTheme, BOARDS, PIECE_SETS, pieceSrc } from '../theme.js';
 
 const backupName = () => `chesse-copia-${new Date().toISOString().slice(0, 10)}.json`;
 
@@ -14,6 +14,10 @@ export function viewSettings(root) {
     ...Object.entries(opts).map(([v, l]) => h('option', { value: v, selected: String(settings.get(key)) === v }, l)));
   const notation = localStorage.getItem('chesse:notation') || 'es';
   const msg = h('div', { class: 'muted' });
+  const piecePreview = h('span', { class: 'piece-preview' });
+  const drawPiecePreview = () => piecePreview.replaceChildren(...['wK', 'wN', 'bQ', 'bP'].map((c, i) =>
+    h('img', { src: pieceSrc(c), alt: '', class: i % 3 ? 'dk' : 'lt' })));
+  drawPiecePreview();
   const engineInfo = h('div', { class: 'muted small' }, 'Comprobando…');
   const showEngine = async () => {
     engineInfo.textContent = 'Comprobando…';
@@ -36,6 +40,7 @@ export function viewSettings(root) {
       row('Tema', sel('theme', { dark: 'Oscuro', light: 'Claro', auto: 'Como el sistema' }, applyTheme)),
       row('Colores del tablero', sel('board', Object.fromEntries(Object.entries(BOARDS).map(([k, v]) => [k, v[0]])), applyTheme),
         h('span', { class: 'swatches' }, ...Object.entries(BOARDS).map(([k, [, l, d]]) => h('span', { class: 'swatch', title: BOARDS[k][0], style: { background: `linear-gradient(135deg, ${l} 50%, ${d} 50%)` } })))),
+      row('Piezas', sel('pieces', Object.fromEntries(Object.entries(PIECE_SETS).map(([k, v]) => [k, v[0]])), () => drawPiecePreview()), piecePreview),
       row('Sonido', sel('sound', { on: 'Activado', off: 'Desactivado' })),
       row('Coordenadas en el tablero', sel('coords', { on: 'Sí', off: 'No' })),
       row('Premove', sel('premove', { on: 'Activado', off: 'Desactivado' }), 'Mueve mientras piensa el bot; se juega en cuanto responde. Puedes encadenar varios.'),
@@ -79,7 +84,7 @@ export function viewSettings(root) {
         h('li', {}, 'Motor: Stockfish 19 (GPLv3) compilado a WebAssembly por stockfish.js.'),
         h('li', {}, 'Reglas: chess.js (BSD-2).'),
         h('li', {}, 'Puzzles y aperturas: bases abiertas de Lichess (CC0).'),
-        h('li', {}, 'Piezas: cburnett (CC BY-SA 3.0), de Lichess.'))),
+        h('li', {}, 'Piezas: cburnett (Colin M.L. Burnett, GPLv2+) y staunty (sadsnake1, CC BY-NC-SA 4.0), de Lichess.'))),
   );
 }
 

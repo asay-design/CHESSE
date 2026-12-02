@@ -4,6 +4,7 @@
 // arrastrar con clic derecho dibuja una flecha (Mayús = verde, Ctrl = azul,
 // Alt = amarillo). Clic izquierdo borra los dibujos. En móvil, botón de
 // "modo dibujo". Premove: mover tus piezas mientras piensa el rival.
+import { pieceSrc } from './theme.js';
 import { Chess, h } from './util.js';
 import { svgIcon } from './icons.js';
 
@@ -138,7 +139,7 @@ export class Board {
         if (this.userMarks[sq]) cls.push('umark', 'umark-' + this.userMarks[sq]);
         const d = h('div', { class: cls.join(' '), 'data-sq': sq });
         const p = view.get(sq);
-        if (p) d.append(h('img', { class: 'piece', src: `assets/pieces/${p.color}${p.type.toUpperCase()}.svg`, draggable: 'false', alt: '' }));
+        if (p) d.append(h('img', { class: 'piece', src: pieceSrc(p.color + p.type.toUpperCase()), draggable: 'false', alt: '' }));
         if (dests.includes(sq)) d.append(h('span', { class: (p && !this.selPremove ? 'dest capture' : 'dest') + (this.selPremove ? ' pre-dest' : '') }));
         if (showCoords) {
           if (col === 0) d.append(h('span', { class: 'coord rank' }, sq[1]));
@@ -402,7 +403,7 @@ export class Board {
       const box = h('div', { class: 'promo' });
       for (const p of ['q', 'n', 'r', 'b']) {
         box.append(h('button', { onclick: (e) => { e.stopPropagation(); box.remove(); resolve(p); } },
-          h('img', { src: `assets/pieces/${color}${p.toUpperCase()}.svg`, alt: p })));
+          h('img', { src: pieceSrc(color + p.toUpperCase()), alt: p })));
       }
       box.addEventListener('pointerdown', (e) => { if (e.target === box) { box.remove(); resolve(null); } e.stopPropagation(); });
       this.el.append(box);

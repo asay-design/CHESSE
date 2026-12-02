@@ -9,6 +9,19 @@ export const BOARDS = {
   piedra: ['Piedra', '#dcd8cf', '#948e82'],
 };
 
+// Juegos de piezas: cburnett está en assets/pieces/, el resto en assets/pieces/<nombre>/.
+export const PIECE_SETS = {
+  staunty: ['Staunty', 'sadsnake1 · CC BY-NC-SA 4.0'],
+  cburnett: ['Clásicas (Cburnett)', 'Colin M.L. Burnett · GPLv2+'],
+};
+export const PIECE_FILES = ['K', 'Q', 'R', 'B', 'N', 'P'].flatMap((p) => ['w' + p, 'b' + p]);
+
+/** Ruta de la imagen de una pieza ('wN', 'bQ'…) en el juego elegido. */
+export function pieceSrc(code) {
+  const set = settings.get('pieces');
+  return !PIECE_SETS[set] || set === 'cburnett' ? `assets/pieces/${code}.svg` : `assets/pieces/${set}/${code}.svg`;
+}
+
 const media = matchMedia('(prefers-color-scheme: light)');
 
 export function applyTheme() {

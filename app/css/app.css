@@ -446,3 +446,7 @@ ol.steps { margin: 4px 0 10px; padding-left: 20px; line-height: 1.6; }
 :root[data-theme="light"] .toast { box-shadow: 0 6px 20px rgba(20, 50, 46, .25); }
 .visual-prompt p { margin: 8px 0; }
 .visual-line { font: 600 1.15em ui-monospace, monospace; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--yellow); }
+.piece-preview { display: inline-flex; margin-top: 6px; border-radius: 6px; overflow: hidden; }
+.piece-preview img { width: 36px; height: 36px; }
+.piece-preview img.lt { background: var(--light); }
+.piece-preview img.dk { background: var(--dark); }

@@ -144,7 +144,7 @@ Si cambias ficheros pesados (puzzles, motor), sube `VERSION` en `app/sw.js` para
 - **PWA en vez de Flutter.** Un mismo código sirve para el ordenador y Android, no requiere SDKs (Android Studio, NDK, compiladores) y se prueba con recargar la página. Si algún día quieres un APK de verdad, esta misma carpeta se puede empaquetar con Capacitor.
 - **Stockfish "lite" en el navegador, multihilo cuando se puede.** Pesa menos de 2 MB y juega muy por encima de cualquier humano. Usa varios hilos si la página está "aislada": `serve.py` envía las cabeceras, y en GitHub Pages las añade el service worker, que recarga la página una vez la primera vez. Si no, cae a la versión de un hilo.
 - **Motor nativo solo para analizar, y opcional.** En el ordenador, `serve.py` hace de puente (`/api/analyse`) con el Stockfish instalado. El bot no lo usa, para que juegue igual en el ordenador y en el móvil.
-- **Iconos SVG propios en vez de emojis**, para que se vean igual en todos los sistemas. La paleta es turquesa apagado con resaltes en amarillo pastel; las variables están al principio de `app/css/app.css`. En **Ajustes** hay **tema claro, oscuro o el del sistema** y cinco colores de tablero (turquesa, madera, verde, azul y piedra).
+- **Iconos SVG propios en vez de emojis**, para que se vean igual en todos los sistemas. La paleta es turquesa apagado con resaltes en amarillo pastel; las variables están al principio de `app/css/app.css`. En **Ajustes** hay **tema claro, oscuro o el del sistema** cinco colores de tablero (turquesa, madera, verde, azul y piedra) y dos juegos de piezas (staunty, por defecto, y las clásicas cburnett).
 - **Profesor sin LLM.** Las explicaciones se generan con reglas verificadas por el motor, así que nunca se inventan jugadas. Más adelante se podría añadir, como opción, un modelo pequeño local que redacte los textos.
 
 ## Comprobar el contenido del curso
@@ -165,4 +165,4 @@ Y `js/dev/drive.js` resuelve automáticamente cualquier lección o examen abiert
 - [Stockfish](https://stockfishchess.org) 19 (GPLv3), en la versión WebAssembly de [stockfish.js](https://github.com/nmrugg/stockfish.js).
 - [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause).
 - Puzzles y aperturas: [base de datos de Lichess](https://database.lichess.org) y [chess-openings](https://github.com/lichess-org/chess-openings) (CC0).
-- Piezas "cburnett" de Colin M.L. Burnett (CC BY-SA 3.0), tomadas de Lichess.
+- Piezas "staunty" de sadsnake1 (CC BY-NC-SA 4.0, uso no comercial; ver `app/assets/pieces/staunty/LICENSE.txt`) y "cburnett" de Colin M.L. Burnett (GPLv2+), tomadas de Lichess. Se elige el juego en Ajustes → Piezas.
