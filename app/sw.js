@@ -1,7 +1,7 @@
 // Service worker: permite usar CHESSE sin conexión.
 // Código (html/js/css): primero red y, si falla, caché (así ves los cambios al instante).
 // Datos pesados (motor, puzzles, piezas): primero caché.
-const VERSION = 'chesse-v22';
+const VERSION = 'chesse-v23';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/util.js', 'js/board.js', 'js/engine.js', 'js/bot.js', 'js/book.js', 'js/insights.js', 'js/material.js', 'js/sync.js', 'js/online.js', 'js/theme.js', 'js/store.js', 'js/analysis.js',
@@ -10,7 +10,7 @@ const CORE = [
   'js/learn/content/fundamentos.js', 'js/learn/content/tactica.js', 'js/learn/content/aperturas.js', 'js/learn/content/finales.js', 'js/learn/content/intermedio.js', 'js/learn/content/avanzado.js', 'js/learn/content/lineas.js', 'js/learn/content/cursos-aperturas.js', 'js/learn/badges.js', 'js/learn/plan.js', 'js/views/progress.js', 'js/views/coords.js', 'js/views/visual.js', 'js/views/openings.js', 'js/views/learn.js', 'js/views/play.js', 'js/views/analysis.js', 'js/views/puzzles.js', 'js/views/games.js', 'js/views/settings.js',
   'vendor/chessjs/chess.js', 'vendor/stockfish/stockfish-19-lite-single.js', 'vendor/stockfish/stockfish-19-lite-single.wasm',
   'vendor/stockfish/stockfish-19-lite.js', 'vendor/stockfish/stockfish-19-lite.wasm',
-  'data/puzzles.txt', 'data/openings.json',
+  'data/puzzles.txt', 'data/puzzles-aperturas.txt', 'data/openings.json',
   'assets/icon.svg', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable.png',
   ...['K', 'Q', 'R', 'B', 'N', 'P'].flatMap((p) => [`assets/pieces/w${p}.svg`, `assets/pieces/b${p}.svg`, `assets/pieces/staunty/w${p}.svg`, `assets/pieces/staunty/b${p}.svg`]),
 ];

@@ -6,20 +6,39 @@ import { addPuzzle } from './learn/progress.js';
 
 let DB = null; // { themes:[], list:[{id,fen,moves,rating,themes:[]}] }
 
-export async function loadPuzzles() {
-  if (DB) return DB;
-  const text = await (await fetch('data/puzzles.txt')).text();
+function parsePuzzles(text) {
   const lines = text.split('\n');
   const themes = lines[0].split('|')[1].split(',');
   const list = [];
   for (let i = 1; i < lines.length; i++) {
     const l = lines[i];
     if (!l) continue;
-    const [id, fen, moves, rating, t] = l.split('|');
-    list.push({ id, fen, moves: moves.split(' '), rating: +rating, themes: t ? t.split(',').map((x) => themes[+x]) : [] });
+    const [id, fen, moves, rating, t, ch] = l.split('|');
+    const p = { id, fen, moves: moves.split(' '), rating: +rating, themes: t ? t.split(',').map((x) => themes[+x]) : [] };
+    if (ch) p.chapters = ch.split(',');
+    list.push(p);
   }
-  DB = { themes, list, byId: new Map(list.map((p) => [p.id, p])) };
+  return { themes, list };
+}
+
+export async function loadPuzzles() {
+  if (DB) return DB;
+  const [main, op] = await Promise.all([
+    fetch('data/puzzles.txt').then((r) => r.text()),
+    fetch('data/puzzles-aperturas.txt').then((r) => (r.ok ? r.text() : null)).catch(() => null),
+  ]);
+  const { themes, list } = parsePuzzles(main);
+  // puzzles de partidas de tu repertorio, por capítulo (no entran en los puzzles normales)
+  const openings = op ? parsePuzzles(op).list : [];
+  DB = { themes, list, openings, byId: new Map([...openings, ...list].map((p) => [p.id, p])) };
   return DB;
+}
+
+/** Puzzles de un capítulo del repertorio (o de varios), ordenados por rating. */
+export async function openingPuzzles(chapterIds) {
+  const db = await loadPuzzles();
+  const want = new Set(chapterIds);
+  return db.openings.filter((p) => p.chapters.some((c) => want.has(c)));
 }
 
 // ---------- estado del usuario ----------
@@ -110,12 +129,12 @@ export async function resolveReview(item) {
 }
 
 /** Elige un puzzle cerca del rating objetivo, opcionalmente filtrado por tema. */
-export async function pickPuzzle({ target, theme = null, exclude = null } = {}) {
+export async function pickPuzzle({ target, theme = null, exclude = null, pool: from = null } = {}) {
   const db = await loadPuzzles();
   const s = await getState();
   const seen = new Set(s.seen);
   if (exclude) for (const e of exclude) seen.add(e);
-  const pool = theme ? themeIndex(db, theme) : db.list;
+  const pool = from || (theme ? themeIndex(db, theme) : db.list);
   if (!pool.length) return null;
   for (const win of [60, 120, 250, 500, 3000]) {
     const lo = lowerBound(pool, target - win);

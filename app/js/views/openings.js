@@ -106,7 +106,9 @@ export async function viewOpenings(root) {
           h('summary', {},
             h('span', { class: 'grow' }, h('strong', {}, ch.name), h('span', { class: 'muted small' }, ' · ' + ch.desc)),
             h('span', { class: 'muted small' }, `${done}/${ls.length}`)),
-          h('div', { class: 'actions' }, h('a', { class: 'button', href: `#/learn/lesson/curso-${ch.id}` }, icon('cap'), 'Lección del curso')),
+          h('div', { class: 'actions' },
+            h('a', { class: 'button', href: `#/learn/lesson/curso-${ch.id}` }, icon('cap'), 'Lección del curso'),
+            h('a', { class: 'button', href: `#/puzzles/play?mode=opening&op=${ch.id}`, title: 'Tácticas de partidas reales de este capítulo' }, icon('puzzle'), 'Puzzles')),
           h('div', { class: 'lnodes' }, ...ls.map((l) => {
             const s = lineStatus(st, l.id);
             return h('div', { class: 'lnode line-' + s.cls },
@@ -129,6 +131,26 @@ export async function playRep(repId) {
   await store.set('current', g);
   location.hash = '#/play';
 }
+
+/** Partida completa en la que el bot juega solo esta línea (y después sigue por su cuenta). */
+export async function playLine(lineId) {
+  const { rep } = findLine(lineId);
+  const g = newGame({ level: settings.get('botLevel'), userColor: rep.color, time: 'inf', tc: null, coach: settings.get('coach') === 'on', rep: rep.id, line: lineId });
+  await store.set('current', g);
+  location.hash = '#/play';
+}
+
+/** Siguiente línea del repertorio tras `lineId` (al aprender, la siguiente sin aprender). */
+function nextLine(lineId, st, preferNew) {
+  const { rep } = findLine(lineId);
+  const i = rep.lines.findIndex((l) => l.id === lineId);
+  if (preferNew) {
+    const n = [...rep.lines.slice(i + 1), ...rep.lines.slice(0, i)].find((l) => !st.lines[l.id]?.learned);
+    if (n) return n;
+  }
+  return rep.lines[i + 1] || null;
+}
+const lineHref = (l, st) => `#/openings/${st.lines[l.id]?.learned ? 'review' : 'learn'}/${l.id}`;
 
 /** Empieza una partida contra el bot desde el final de una línea. */
 export async function playFrom(lineId) {
@@ -172,14 +194,21 @@ export async function viewTrain(root, mode, id) {
     await saveState(st);
     await addActivity('lessons', 10 * results.length);
     const last = results.at(-1).id;
+    const { line: lastLine } = findLine(last);
+    const next = nextLine(last, st, mode === 'learn');
     root.replaceChildren(h('div', { class: 'card result-card pass' },
       h('div', { class: 'rc-icon' }, icon('book')),
       h('h2', {}, mode === 'learn' ? 'Línea aprendida' : 'Repaso terminado'),
       ...lines2.map((l) => h('p', { html: rich(l) })),
+      next ? h('div', { class: 'actions center' },
+        h('a', { class: 'button primary', href: lineHref(next, st) }, 'Siguiente línea: ' + next.name, icon('next'))) : '',
       h('div', { class: 'actions center' },
-        h('button', { class: 'primary', onclick: () => playFrom(last) }, icon('pawn'), 'Jugar desde aquí'),
+        h('button', { onclick: () => playLine(last), title: 'Partida completa: el bot juega esta línea desde la primera jugada' }, icon('pawn'), 'Jugar la línea contra el bot'),
+        h('button', { onclick: () => playFrom(last), title: 'El bot empieza desde la posición final de la línea' }, icon('pawn'), 'Jugar desde el final'),
+        h('a', { class: 'button', href: `#/puzzles/play?mode=opening&op=${lastLine.chapter}`, title: 'Tácticas de partidas reales de este capítulo' }, icon('puzzle'), 'Puzzles de esta apertura')),
+      h('div', { class: 'actions center' },
         h('button', { onclick: () => viewTrain(root, 'review', last) }, icon('repeat'), 'Otra vez'),
-        h('a', { class: 'button', href: '#/openings' }, 'Repertorio'))));
+        h('a', { class: 'button', href: '#/openings' }, icon('book'), 'Repertorio'))));
   })();
   return () => { alive = false; };
 }
@@ -189,22 +218,90 @@ function trainLine(root, lineId, mode, alive) {
   const wrap = h('div', { class: 'board-wrap' });
   const panel = h('div', { class: 'lesson-panel card' });
   const bar = h('div', { class: 'bar' });
+  const nav = h('div', { class: 'nav' });
+  const skip = h('a', { class: 'button', title: 'Pasar a la siguiente línea' }, icon('next'));
+  getState().then((st) => { const n = nextLine(lineId, st, mode === 'learn'); if (n) { skip.href = lineHref(n, st); skip.title = 'Siguiente línea: ' + n.name; } else skip.hidden = true; });
   root.replaceChildren(h('div', { class: 'session' },
     h('div', { class: 'session-head' },
       h('a', { class: 'button', href: '#/openings', title: 'Salir' }, icon('x')),
-      h('div', { class: 'grow' }, h('div', { class: 'stitle' }, `${rep.name} · ${line.name}${mode === 'learn' ? ' · aprender' : ' · repaso'}`), h('div', { class: 'progress' }, bar))),
-    h('div', { class: 'layout' }, h('div', { class: 'board-col' }, wrap), h('div', { class: 'side-col' }, panel))));
+      h('div', { class: 'grow' }, h('div', { class: 'stitle' }, `${rep.name} · ${line.name}${mode === 'learn' ? ' · aprender' : ' · repaso'}`), h('div', { class: 'progress' }, bar)),
+      skip),
+    h('div', { class: 'layout' }, h('div', { class: 'board-col' }, wrap, nav), h('div', { class: 'side-col' }, panel))));
   const chess = new Chess();
   let expect = null;
   let resolveMove = null;
+  // posiciones ya jugadas de la línea, para ir hacia atrás (flechas, rueda o botones)
+  const hist = [{ fen: chess.fen(), last: null, html: '<p class="muted">Posición inicial.</p>' }];
+  let view = null, stash = null;
   const board = new Board(wrap, {
     orientation: rep.color,
-    movable: () => (expect ? rep.color : null),
+    movable: () => (expect && view == null ? rep.color : null),
     onMove: (from, to, promotion) => resolveMove?.({ from, to, promotion }),
   });
   board.setPosition(chess.fen());
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const say = (html) => { panel.innerHTML = html; };
+  const record = (m, html) => { hist.push({ fen: chess.fen(), last: m, html }); renderNav(); };
+
+  function renderNav() {
+    const n = hist.length - 1, cur = view ?? n;
+    nav.replaceChildren(
+      h('button', { onclick: () => goTo(0), disabled: cur === 0, title: 'Inicio (↑)' }, icon('first')),
+      h('button', { onclick: () => goTo(cur - 1), disabled: cur === 0, title: 'Anterior (←)' }, icon('prev')),
+      h('button', { onclick: () => goTo(cur + 1), disabled: cur === n, title: 'Siguiente (→)' }, icon('next')),
+      h('button', { onclick: () => goTo(n), disabled: cur === n, title: 'Posición actual (↓)' }, icon('last')),
+    );
+  }
+  function exitView() {
+    if (view == null) return;
+    view = null;
+    wrap.classList.remove('viewing');
+    board.setPosition(chess.fen(), { lastMove: hist.at(-1).last });
+    board.setArrows(stash.arrows);
+    panel.innerHTML = stash.html;
+    stash = null;
+    renderNav();
+  }
+  function goTo(k) {
+    const n = hist.length - 1;
+    k = Math.max(0, Math.min(n, k));
+    if (k === n) { exitView(); return; }
+    if (k === view) return;
+    if (view == null) { stash = { arrows: board.arrows, html: panel.innerHTML }; board.setArrows([]); }
+    const fwd = k === (view ?? n) + 1;
+    view = k;
+    wrap.classList.add('viewing');
+    const e = hist[k];
+    board.setPosition(e.fen, { lastMove: e.last, animate: fwd ? e.last : null });
+    if (fwd && e.last) soundForMove(e.last, new Chess(e.fen));
+    panel.innerHTML = e.html + '<p class="muted small view-hint">Estás viendo una jugada anterior. Pulsa → o ⏭ para volver.</p>';
+    renderNav();
+  }
+  const onKey = (e) => {
+    if (!alive() || !wrap.isConnected) { window.removeEventListener('keydown', onKey); return; }
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const n = hist.length - 1, cur = view ?? n;
+    if (e.key === 'ArrowLeft') goTo(cur - 1);
+    else if (e.key === 'ArrowRight') goTo(cur + 1);
+    else if (e.key === 'ArrowUp' || e.key === 'Home') goTo(0);
+    else if (e.key === 'ArrowDown' || e.key === 'End') goTo(n);
+    else return;
+    e.preventDefault();
+  };
+  window.addEventListener('keydown', onKey);
+  let wheelAcc = 0;
+  wrap.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || hist.length < 2) return;
+    e.preventDefault();
+    const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+    if (Math.sign(d) !== Math.sign(wheelAcc)) wheelAcc = 0;
+    wheelAcc += d;
+    if (Math.abs(wheelAcc) < 50) return;
+    const step = Math.sign(wheelAcc);
+    wheelAcc = 0;
+    goTo((view ?? hist.length - 1) + step);
+  }, { passive: false });
+  renderNav();
 
   return (async () => {
     let errors = 0;
@@ -213,10 +310,13 @@ function trainLine(root, lineId, mode, alive) {
       bar.style.width = (100 * p.ply) / line.plies.length + '%';
       if (p.color !== rep.color) {
         await sleep(mode === 'learn' ? 700 : 450);
+        if (!alive()) return null;
+        exitView(); // si estabas mirando jugadas anteriores, vuelves a la línea
         const m = tryMove(chess, p.uci);
         board.setPosition(chess.fen(), { lastMove: m, animate: m });
         soundForMove(m, chess);
         say(rich(`**${fmtSan(p.san)}** · ${p.comment}`));
+        record(m, rich(`**${fmtSan(p.san)}** · ${p.comment}`));
         continue;
       }
       // tu jugada
@@ -240,6 +340,7 @@ function trainLine(root, lineId, mode, alive) {
         playSound('bad');
         board.setPosition(test.fen(), { lastMove: m });
         await sleep(600);
+        exitView();
         board.setPosition(chess.fen(), { lastMove: chess.history({ verbose: true }).at(-1) || null });
         board.setArrows([{ from: p.from, to: p.to, color: 'var(--good)' }]);
         say(prev + `<p class="fb bad">${rich(`${fmtSan(m.san)} no es tu jugada. En tu repertorio aquí se juega **${fmtSan(p.san)}**: ${p.comment}`)}</p>`);
@@ -251,9 +352,11 @@ function trainLine(root, lineId, mode, alive) {
       soundForMove(m, chess);
       if (!tries) playSound('good');
       say(rich(`✔ **${fmtSan(p.san)}** · ${p.comment}`));
+      record(m, rich(`**${fmtSan(p.san)}** · ${p.comment}`));
     }
     bar.style.width = '100%';
     await sleep(700);
+    window.removeEventListener('keydown', onKey);
     return { id: lineId, errors };
   })();
 }

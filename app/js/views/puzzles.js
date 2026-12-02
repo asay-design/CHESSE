@@ -4,9 +4,20 @@ import { Board } from '../board.js';
 import { analysisEngine } from '../engine.js';
 import { settings } from '../store.js';
 import { THEMES, THEME_GROUPS, themeName, themeDesc } from '../themes.js';
-import { loadPuzzles, getState, recordAttempt, pickPuzzle, dueReviews, resolveReview, themeCounts, setRushBest } from '../puzzles.js';
+import { loadPuzzles, getState, recordAttempt, pickPuzzle, dueReviews, resolveReview, themeCounts, setRushBest, openingPuzzles } from '../puzzles.js';
+import { REPERTOIRE } from '../learn/content/aperturas.js';
 import { line as fmtLine } from '../notation.js';
 import { icon } from '../icons.js';
+
+/** Nombre y capítulos de un capítulo del repertorio o de un repertorio entero. */
+export function openingScope(id) {
+  for (const rep of Object.values(REPERTOIRE)) {
+    if (rep.id === id) return { rep, name: rep.name, chapters: rep.chapters.map((c) => c.id) };
+    const ch = rep.chapters.find((c) => c.id === id);
+    if (ch) return { rep, name: `${rep.name} · ${ch.name}`, chapters: [ch.id] };
+  }
+  return null;
+}
 
 const DIFF = { '-300': 'Muy fácil', '-150': 'Fácil', '0': 'Normal', '150': 'Difícil', '300': 'Muy difícil' };
 
@@ -47,6 +58,7 @@ export async function viewPuzzlesHome(root) {
       h('a', { class: 'mode', href: '#/puzzles/play?mode=review' }, h('strong', {}, icon('repeat'), `Repaso`, due.length ? h('b', { class: 'pill' }, due.length) : ''), h('span', {}, 'Los que fallaste y los errores de tus partidas, con repetición espaciada.')),
       h('a', { class: 'mode', href: '#/puzzles/play?mode=rush' }, h('strong', {}, icon('zap'), 'Contrarreloj'), h('span', {}, `3 minutos, 3 fallos. Récord: ${s.rushBest || 0}`)),
       h('a', { class: 'mode', href: '#/learn/visual' }, h('strong', {}, icon('eye'), 'Visualización'), h('span', {}, 'Lee unas jugadas sin moverlas y encuentra la siguiente. Entrena el cálculo.')),
+      ...Object.values(REPERTOIRE).map((rep) => h('a', { class: 'mode', href: `#/puzzles/play?mode=opening&op=${rep.id}` }, h('strong', {}, icon('book'), rep.name), h('span', {}, `Tácticas de partidas reales de tu ${rep.name}, con ${rep.color === 'w' ? 'blancas' : 'negras'}.`))),
     ),
     h('div', { class: 'card' }, h('label', {}, 'Dificultad: '), diffSel),
     weak.length || fundamentals.length ? h('div', { class: 'card' },
@@ -82,6 +94,8 @@ export async function viewPuzzlePlay(root, params) {
   let rushTimer = null;
   const rush = mode === 'rush' ? { score: 0, strikes: 0, end: 0, started: false } : null;
   let reviewQueue = mode === 'review' ? await dueReviews() : null;
+  const scope = mode === 'opening' ? openingScope(params.get('op')) : null;
+  const opPool = scope ? await openingPuzzles(scope.chapters) : null;
 
   const boardWrap = h('div', { class: 'board-wrap' });
   const title = h('div', { class: 'card ptitle' });
@@ -102,7 +116,7 @@ export async function viewPuzzlePlay(root, params) {
     h('div', { class: 'side-col' }, title, msg, actions, info)));
 
   function header() {
-    const modeName = { rated: 'Puzzles', theme: `Tema: ${themeName(theme)}`, review: 'Repaso', rush: 'Contrarreloj' }[mode];
+    const modeName = { rated: 'Puzzles', theme: `Tema: ${themeName(theme)}`, review: 'Repaso', rush: 'Contrarreloj', opening: `Apertura: ${scope?.name}` }[mode];
     const parts = [h('div', { class: 'big' }, modeName)];
     if (rush) parts.push(h('div', { class: 'rush' }, h('span', { class: 'clock' }, rush.started ? fmtClock(Math.max(0, rush.end - Date.now())) : '3:00'),
       h('span', { class: 'ok' }, icon('check'), String(rush.score)), h('span', { class: 'strikes' }, ...[0, 1, 2].map((i) => icon('x', i < rush.strikes ? 'on' : '')))));
@@ -125,6 +139,13 @@ export async function viewPuzzlePlay(root, params) {
       }
     } else if (mode === 'rush') {
       p = await pickPuzzle({ target: 500 + rush.score * 60 });
+    } else if (mode === 'opening') {
+      p = opPool?.length ? await pickPuzzle({ target: s.rating + offset, pool: opPool }) : null;
+      if (!p) {
+        msg.replaceChildren(h('p', {}, 'No hay puzzles de esta apertura.'));
+        actions.replaceChildren(h('a', { class: 'button', href: '#/openings' }, 'Repertorio'));
+        return;
+      }
     } else {
       p = await pickPuzzle({ target: s.rating + offset, theme });
     }
@@ -143,7 +164,7 @@ export async function viewPuzzlePlay(root, params) {
     header();
     msg.replaceChildren(h('div', { class: 'coach-title' }, `Juegas con ${userColor === 'w' ? 'blancas' : 'negras'}`),
       h('p', {}, p.startUser ? 'Encuentra la mejor jugada (es una posición de tus partidas).' : 'Encuentra la mejor continuación.'));
-    info.replaceChildren(p.source ? p.source : (mode === 'rush' ? '' : 'Puzzle de la base abierta de Lichess (CC0)'));
+    info.replaceChildren(p.source ? p.source : mode === 'rush' ? '' : scope ? `Posición de una partida real de la ${scope.rep.name}, jugando con tus piezas (base abierta de Lichess, CC0).` : 'Puzzle de la base abierta de Lichess (CC0)');
     actionsPlaying();
     if (!p.startUser) {
       setTimeout(() => {
@@ -168,7 +189,7 @@ export async function viewPuzzlePlay(root, params) {
 
   function actionsDone() {
     const btns = [h('button', { class: 'primary', onclick: nextPuzzle }, 'Siguiente', icon('next'))];
-    btns.push(h('a', { class: 'button', href: '#/puzzles' }, 'Menú'));
+    btns.push(scope ? h('a', { class: 'button', href: '#/openings' }, icon('book'), 'Repertorio') : h('a', { class: 'button', href: '#/puzzles' }, 'Menú'));
     actions.replaceChildren(...btns);
   }
 
@@ -245,7 +266,7 @@ export async function viewPuzzlePlay(root, params) {
 
   let recorded = null;
   async function record(ok) {
-    const rated = mode === 'rated' || mode === 'theme';
+    const rated = mode === 'rated' || mode === 'theme' || mode === 'opening';
     recorded = await recordAttempt(P, ok, { rated: rated && !P.custom, srsKey: P.custom ? P.id : null });
     if (mode === 'review') recorded = null;
   }

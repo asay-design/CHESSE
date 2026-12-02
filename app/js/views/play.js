@@ -159,9 +159,9 @@ async function setupScreen(root) {
   ));
 }
 
-export function newGame({ level, botId = null, userColor, time, tc, coach = false, rep = null }) {
+export function newGame({ level, botId = null, userColor, time, tc, coach = false, rep = null, line = null }) {
   return {
-    id: uid(), level, botId, userColor, time, moves: [], startedAt: Date.now(), undos: 0, hints: 0, coachSaves: 0, coach, rep,
+    id: uid(), level, botId, userColor, time, moves: [], startedAt: Date.now(), undos: 0, hints: 0, coachSaves: 0, coach, rep, line,
     tc: tc || null, clocks: tc ? { w: tc[0] * 60000, b: tc[0] * 60000 } : null, inc: tc ? tc[1] * 1000 : 0,
   };
 }
@@ -186,7 +186,7 @@ function gameScreen(root, g) {
   let caps = { w: null, b: null };
   const learnedReady = store.get('openings:state').then((s) => { learned = s?.lines || {}; });
   /** Estado del libro del repertorio (null si la partida no usa repertorio). */
-  const book = () => (g.rep && !g.startFen ? bookState(g.rep, g.moves) : null);
+  const book = () => (g.rep && !g.startFen ? bookState(g.rep, g.moves, g.line) : null);
   const lineName = (ls) => (ls.length === 1 ? ls[0].name : REPERTOIRE[g.rep].name);
   /** Con el profesor activo, avisa una vez de cada tipo de final y de su técnica. */
   function endgameTip() {
@@ -629,7 +629,7 @@ function gameScreen(root, g) {
 
   function rematch() {
     const keep = g.startFen || g.rep;
-    const ng = newGame({ level: g.level, botId: g.botId, userColor: keep ? g.userColor : (g.userColor === 'w' ? 'b' : 'w'), time: g.time, tc: g.tc, coach: g.coach, rep: g.rep });
+    const ng = newGame({ level: g.level, botId: g.botId, userColor: keep ? g.userColor : (g.userColor === 'w' ? 'b' : 'w'), time: g.time, tc: g.tc, coach: g.coach, rep: g.rep, line: g.line });
     if (g.startFen) { ng.startFen = g.startFen; ng.opening = g.opening; }
     store.set('current', ng).then(() => gameScreen(root, ng));
   }
@@ -653,7 +653,12 @@ function gameScreen(root, g) {
   g.paused = false;
   refresh(false);
   if (bot && !g.moves.length) say([avatar(bot, 'small'), bot.name], bot.hello);
-  if (g.rep && !g.startFen && !g.moves.length) say([icon('book'), REPERTOIRE[g.rep].name], `El rival jugará las líneas de tu ${REPERTOIRE[g.rep].name}. Si te sales de la teoría te aviso; con **Pista** ves la jugada de tu repertorio.`);
+  if (g.rep && !g.startFen && !g.moves.length) {
+    const ln = g.line && REPERTOIRE[g.rep].lines.find((l) => l.id === g.line);
+    say([icon('book'), ln ? ln.name : REPERTOIRE[g.rep].name], ln
+      ? `El rival jugará la línea **${ln.name}** hasta el final del libro y después seguirá por su cuenta. Si te sales de la teoría te aviso; con **Pista** ves la jugada de tu repertorio.`
+      : `El rival jugará las líneas de tu ${REPERTOIRE[g.rep].name}. Si te sales de la teoría te aviso; con **Pista** ves la jugada de tu repertorio.`);
+  }
   if (g.opening && !g.moves.length) say([icon('book'), g.opening], 'Partida desde el final de tu línea de repertorio. ¡A jugar el medio juego!');
   if (!checkEnd()) {
     if (chess.turn() !== g.userColor) botTurn();
