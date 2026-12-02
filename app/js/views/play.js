@@ -654,9 +654,9 @@ function gameScreen(root, g) {
   refresh(false);
   if (bot && !g.moves.length) say([avatar(bot, 'small'), bot.name], bot.hello);
   if (g.rep && !g.startFen && !g.moves.length) {
-    const ln = g.line && REPERTOIRE[g.rep].lines.find((l) => l.id === g.line);
+    const ln = g.line && (REPERTOIRE[g.rep].lines.find((l) => l.id === g.line) || REPERTOIRE[g.rep].chapters.find((c) => c.id === g.line));
     say([icon('book'), ln ? ln.name : REPERTOIRE[g.rep].name], ln
-      ? `El rival jugará la línea **${ln.name}** hasta el final del libro y después seguirá por su cuenta. Si te sales de la teoría te aviso; con **Pista** ves la jugada de tu repertorio.`
+      ? `El rival jugará ${ln.plies ? 'la línea' : 'las líneas de'} **${ln.name}** hasta el final del libro y después seguirá por su cuenta. Si te sales de la teoría te aviso; con **Pista** ves la jugada de tu repertorio.`
       : `El rival jugará las líneas de tu ${REPERTOIRE[g.rep].name}. Si te sales de la teoría te aviso; con **Pista** ves la jugada de tu repertorio.`);
   }
   if (g.opening && !g.moves.length) say([icon('book'), g.opening], 'Partida desde el final de tu línea de repertorio. ¡A jugar el medio juego!');

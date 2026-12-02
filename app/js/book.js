@@ -8,13 +8,13 @@ export function repForColor(color) { return Object.values(REPERTOIRE).find((r) =
  * Estado del libro tras las jugadas `moves` (UCI desde la posición inicial).
  * lines: líneas que siguen coincidiendo · next: siguiente jugada de cada una
  * (agrupadas por UCI) · ended: líneas que acaban justo aquí.
- * onlyLine: id de una línea para que el bot juegue solo esa.
+ * onlyLine: id de una línea (o de un capítulo) para que el bot juegue solo esa.
  */
 export function bookState(repId, moves, onlyLine = null) {
   const rep = REPERTOIRE[repId];
   if (!rep) return { rep: null, lines: [], next: [], ended: [] };
   const n = moves.length;
-  const lines = rep.lines.filter((l) => (!onlyLine || l.id === onlyLine) && l.plies.length >= n && moves.every((u, i) => l.plies[i].uci === u));
+  const lines = rep.lines.filter((l) => (!onlyLine || l.id === onlyLine || l.chapter === onlyLine) && l.plies.length >= n && moves.every((u, i) => l.plies[i].uci === u));
   const byUci = new Map();
   for (const l of lines) {
     if (l.plies.length <= n) continue;

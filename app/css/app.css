@@ -470,3 +470,18 @@ details.chapter .actions { margin: 6px 0; }
 .tips .tip.warn { box-shadow: inset 3px 0 0 var(--coral); }
 .tips .tip .coach-title { margin-bottom: 2px; }
 .rep-note { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: .95em; }
+
+/* ---------- historial y líneas paralelas (explore.js) ---------- */
+.ex-nav { margin: 8px 0 0; width: var(--bsize); max-width: 100%; }
+.board-wrap.exploring .board { filter: brightness(1.14) saturate(.7); outline: 3px dashed var(--teal); outline-offset: 2px; border-radius: 4px; }
+.ex-box { padding: 10px 12px; margin-bottom: 10px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--yellow); }
+.ex-box.branch { border: 1px dashed var(--teal); }
+.ex-box.hint { border-color: var(--line); padding: 6px 10px; }
+.ex-box.hint p { margin: 0; }
+.ex-box .ic { vertical-align: -3px; }
+.ex-box .actions { margin-top: 8px; }
+.ex-moves { display: flex; flex-wrap: wrap; gap: 2px; margin: 4px 0 6px; }
+.why-box { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--panel2); }
+.why-box ul, .why-box ol { margin: 4px 0; padding-left: 1.4em; }
+.why-box p { margin: 4px 0; }
+.result-inline .actions { margin-top: 8px; flex-wrap: wrap; }

@@ -5,7 +5,7 @@ import { icon } from '../icons.js';
 import { StepPlayer, rich } from '../learn/player.js';
 import { UNITS, findLesson, findUnit, computeStatus, shuffle, puzzleQuestions, resolveSteps } from '../learn/course.js';
 import { themeName } from '../themes.js';
-import { dueLines } from './openings.js';
+import { dueLines, playChapter } from './openings.js';
 import { dailyGoalCard } from './progress.js';
 import { personalPlan } from '../learn/plan.js';
 import { checkBadges, toastBadges } from '../learn/badges.js';
@@ -178,6 +178,13 @@ export async function viewLesson(root, id) {
     const buttons = [];
     if (rec.stars > 0 && nxt) buttons.push(h('a', { class: 'button primary', href: nxt.kind === 'lesson' ? `#/learn/lesson/${nxt.id}` : `#/learn/exam/${nxt.id}` }, nxt.kind === 'exam' ? 'Ir al examen' : 'Siguiente lección', icon('next')));
     buttons.push(h('button', { class: rec.stars > 0 ? '' : 'primary', onclick: () => viewLesson(root, id) }, icon('repeat'), 'Repetir'));
+    if (id.startsWith('curso-')) {
+      // lecciones del curso de aperturas: practicar el capítulo
+      const ch = id.slice(6);
+      buttons.push(h('button', { onclick: () => playChapter(ch), title: 'Partida completa: el bot juega las líneas de este capítulo' }, icon('pawn'), 'Jugar el capítulo contra el bot'));
+      buttons.push(h('a', { class: 'button', href: `#/puzzles/play?mode=opening&op=${ch}`, title: 'Tácticas de partidas reales de este capítulo' }, icon('puzzle'), 'Puzzles de esta apertura'));
+      buttons.push(h('a', { class: 'button', href: '#/openings' }, icon('book'), 'Entrenar las líneas'));
+    }
     if (lesson.practiceTheme) buttons.push(h('a', { class: 'button', href: `#/puzzles/play?mode=theme&theme=${lesson.practiceTheme}` }, icon('puzzle'), `Puzzles de ${themeName(lesson.practiceTheme)}`));
     buttons.push(h('a', { class: 'button', href: '#/learn' }, 'Mapa'));
     resultCard(root, {

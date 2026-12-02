@@ -1,13 +1,16 @@
 // Puzzles: menú (rating, ruta por temas, repaso, contrarreloj) y jugador.
-import { Chess, h, tryMove, uciToMove, uciLineToSan, evalToCp, winPct, playSound, soundForMove, fmtClock } from '../util.js';
+import { Chess, h, tryMove, uciToMove, uciLineToSan, evalToCp, winPct, playSound, soundForMove, fmtClock, VALUES, PIECE_NAMES, PIECE_ARTICLE, materialWord } from '../util.js';
+import { rich } from '../learn/player.js';
 import { Board } from '../board.js';
 import { analysisEngine } from '../engine.js';
 import { settings } from '../store.js';
 import { THEMES, THEME_GROUPS, themeName, themeDesc } from '../themes.js';
 import { loadPuzzles, getState, recordAttempt, pickPuzzle, dueReviews, resolveReview, themeCounts, setRushBest, openingPuzzles } from '../puzzles.js';
 import { REPERTOIRE } from '../learn/content/aperturas.js';
-import { line as fmtLine } from '../notation.js';
+import { line as fmtLine, san as fmtSan } from '../notation.js';
 import { icon } from '../icons.js';
+import { Explorer } from '../explore.js';
+import { whyMove } from '../teacher.js';
 
 /** Nombre y capítulos de un capítulo del repertorio o de un repertorio entero. */
 export function openingScope(id) {
@@ -106,14 +109,18 @@ export async function viewPuzzlePlay(root, params) {
   let P = null; // puzzle actual
   let st = null; // {chess, step, userColor, failed, done, hinted}
 
+  let ex = null;
   const board = new Board(boardWrap, {
-    movable: () => (st && !st.done && !st.busy && st.chess.turn() === st.userColor ? st.userColor : null),
-    onMove: (from, to, promotion) => onUserMove(from, to, promotion),
+    movable: () => (ex?.controls ? ex.movable() : st && !st.done && !st.busy && st.chess.turn() === st.userColor ? st.userColor : null),
+    onMove: (from, to, promotion) => (ex?.controls ? ex.onMove(from, to, promotion) : onUserMove(from, to, promotion)),
   });
+  // historial del puzzle y, al terminar, líneas paralelas con el motor
+  ex = new Explorer(board, boardWrap);
+  if (mode === 'rush') ex.enabled = false;
 
   root.replaceChildren(h('div', { class: 'layout' },
-    h('div', { class: 'board-col' }, boardWrap),
-    h('div', { class: 'side-col' }, title, msg, actions, info)));
+    h('div', { class: 'board-col' }, boardWrap, ex.nav),
+    h('div', { class: 'side-col' }, title, msg, ex.box, actions, info)));
 
   function header() {
     const modeName = { rated: 'Puzzles', theme: `Tema: ${themeName(theme)}`, review: 'Repaso', rush: 'Contrarreloj', opening: `Apertura: ${scope?.name}` }[mode];
@@ -157,10 +164,13 @@ export async function viewPuzzlePlay(root, params) {
     const chess = new Chess(p.fen);
     const userColor = p.startUser ? chess.turn() : (chess.turn() === 'w' ? 'b' : 'w');
     st = { chess, step: p.startUser ? 0 : 1, userColor, failed: false, done: false, hinted: false, busy: !p.startUser };
+    ex.reset();
+    ex.color = userColor;
     board.setOrientation(userColor);
     board.setPosition(chess.fen());
     board.setArrows([]);
     board.setMarks({});
+    ex.push(chess.fen(), null, '<p class="muted">Posición del puzzle.</p>');
     header();
     msg.replaceChildren(h('div', { class: 'coach-title' }, `Juegas con ${userColor === 'w' ? 'blancas' : 'negras'}`),
       h('p', {}, p.startUser ? 'Encuentra la mejor jugada (es una posición de tus partidas).' : 'Encuentra la mejor continuación.'));
@@ -172,6 +182,7 @@ export async function viewPuzzlePlay(root, params) {
         const m = tryMove(chess, p.moves[0]);
         board.setPosition(chess.fen(), { lastMove: m, animate: m });
         soundForMove(m, chess);
+        ex.push(chess.fen(), m, `<p>El rival juega <strong>${fmtSan(m.san)}</strong>. Te toca.</p>`);
         st.busy = false;
         board.render();
       }, 500);
@@ -206,10 +217,12 @@ export async function viewPuzzlePlay(root, params) {
     if (!st.failed) { st.failed = true; record(false); }
     st.busy = true;
     while (st.step < P.moves.length) {
+      const before = st.chess.fen();
       const m = tryMove(st.chess, P.moves[st.step]);
       if (!m) break;
       board.setPosition(st.chess.fen(), { lastMove: m, animate: m });
       soundForMove(m, st.chess);
+      ex.push(st.chess.fen(), m, moveNote(before, m));
       st.step++;
       await new Promise((r) => setTimeout(r, 650));
       if (destroyed) return;
@@ -241,11 +254,13 @@ export async function viewPuzzlePlay(root, params) {
       if (!st.failed) { st.failed = true; record(false); }
       if (mode === 'rush') { setTimeout(() => fail(false), 600); return; }
       st.busy = true;
-      setTimeout(() => { if (destroyed || !st) return; st.busy = false; board.setPosition(st.chess.fen()); board.setMarks({}); }, 700);
+      setTimeout(() => { if (destroyed || !st) return; st.busy = false; ex.toLive(); board.setPosition(st.chess.fen()); board.setMarks({}); }, 700);
       return;
     }
+    const before = st.chess.fen();
     tryMove(st.chess, { from, to, promotion });
     st.step++;
+    ex.push(st.chess.fen(), m, moveNote(before, m));
     board.setPosition(st.chess.fen(), { lastMove: m });
     board.setMarks({ [m.to]: 'great' });
     soundForMove(m, st.chess);
@@ -254,9 +269,11 @@ export async function viewPuzzlePlay(root, params) {
     st.busy = true;
     setTimeout(() => {
       if (destroyed || !st) return;
+      const rb = st.chess.fen();
       const r = tryMove(st.chess, P.moves[st.step]);
       st.step++;
       st.busy = false;
+      if (r) ex.push(st.chess.fen(), r, moveNote(rb, r));
       board.setPosition(st.chess.fen(), { lastMove: r, animate: r });
       board.setMarks({});
       soundForMove(r, st.chess);
@@ -271,8 +288,52 @@ export async function viewPuzzlePlay(root, params) {
     if (mode === 'review') recorded = null;
   }
 
+  /** Qué hace cada jugada de la solución (para entender por qué es así). */
+  function moveNote(before, m) {
+    const mine = m.color === st?.userColor;
+    const w = whyMove(before, [m.from + m.to + (m.promotion || '')]);
+    return `<p>${mine ? 'Tú' : 'El rival'}: <strong>${fmtSan(m.san)}</strong>${w ? ' — ' + w : ''}.</p>`;
+  }
+  function solutionWhy() {
+    const c = new Chess(P.fen);
+    const me = P.startUser ? c.turn() : (c.turn() === 'w' ? 'b' : 'w');
+    const mat = (ch) => ch.board().flat().reduce((t, p) => t + (p ? (p.color === me ? 1 : -1) * VALUES[p.type] : 0), 0);
+    let start = null;
+    const items = [];
+    P.moves.forEach((u, i) => {
+      const before = c.fen();
+      const m = tryMove(c, u);
+      if (!m) return;
+      const mine = P.startUser ? i % 2 === 0 : i % 2 === 1;
+      if (!mine) return;
+      if (start == null) start = mat(new Chess(before));
+      const bits = [];
+      if (c.isCheckmate()) bits.push('da jaque mate');
+      else {
+        if (m.captured) bits.push(`captura ${PIECE_ARTICLE[m.captured]} ${PIECE_NAMES[m.captured]}`);
+        const w = whyMove(before, [u]);
+        if (w && !(m.captured && w.startsWith('captura'))) bits.push(w);
+        else if (c.inCheck() && !bits.length) bits.push('da jaque');
+      }
+      const reply = P.moves[i + 1] ? uciLineToSan(c.fen(), [P.moves[i + 1]], 1)[0] : null;
+      items.push(h('li', {}, h('strong', {}, fmtSan(m.san)), bits.length ? ' ' + bits.join(' y ') : '', reply ? ` → el rival responde ${fmtSan(reply)}` : ''));
+    });
+    if (!items.length) return '';
+    // resultado de toda la combinación
+    const gain = start == null ? 0 : mat(c) - start;
+    const result = c.isCheckmate() ? 'Resultado: **jaque mate**.' : gain > 0 ? `Resultado: ganas ${materialWord(gain)}.` : '';
+    const th = P.themes.find((t) => THEMES[t] && !/^(middlegame|endgame|opening|advantage|crushing|equality)$/.test(t));
+    return h('div', { class: 'why-box' },
+      h('div', { class: 'small' }, h('strong', {}, '¿Por qué esta solución?')),
+      th ? h('p', { class: 'small', html: rich(`**${themeName(th)}:** ${themeDesc(th)}`) }) : '',
+      h('ol', { class: 'small' }, ...items),
+      result ? h('p', { class: 'small', html: rich(result) }) : '',
+      mode !== 'rush' ? h('p', { class: 'muted small' }, 'Para ver por qué otra jugada no funciona, vuelve a la posición del puzzle (⏮ o ←) y juégala: el motor responde y el profesor te lo explica.') : '');
+  }
+
   async function finishPuzzle(success) {
     st.done = true;
+    if (mode !== 'rush') ex.setFree(true);
     if (mode === 'rush') {
       if (success) { rush.score++; playSound('good'); }
       header();
@@ -287,6 +348,7 @@ export async function viewPuzzlePlay(root, params) {
       delta != null ? h('p', {}, `Rating: ${recorded.after} (${delta >= 0 ? '+' : ''}${delta})`) : '',
       h('p', { class: 'muted' }, P.custom ? 'Posición de una partida tuya' : `Puzzle de ${P.rating}${themes ? ' · ' + themes : ''}`),
       h('p', { class: 'muted small' }, 'Solución: ' + fmtLine(P.fen, uciLineToSan(P.fen, P.moves))),
+      solutionWhy(),
       !success && mode !== 'review' ? h('p', { class: 'small' }, 'Lo volverás a ver en el repaso.') : '',
     );
     actionsDone();
@@ -323,5 +385,5 @@ export async function viewPuzzlePlay(root, params) {
     header();
   } else nextPuzzle();
 
-  return () => { destroyed = true; clearInterval(rushTimer); };
+  return () => { destroyed = true; clearInterval(rushTimer); ex.destroy(); };
 }

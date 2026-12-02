@@ -14,6 +14,7 @@ import { san as fmtSan, line as fmtLine } from '../notation.js';
 import { analysisEngine } from '../engine.js';
 import { Board } from '../board.js';
 import { icon } from '../icons.js';
+import { Explorer } from '../explore.js';
 
 /** Texto con **negrita** y saltos de línea (contenido propio de la app). */
 export function rich(text) {
@@ -64,15 +65,18 @@ export class StepPlayer {
     this.wrap = h('div', { class: 'board-wrap' });
     boardCol.append(this.wrap);
     this.h = {}; // manejadores del paso actual
+    // el explorador (ir atrás y líneas paralelas) toma el tablero cuando toca
     this.board = new Board(this.wrap, {
-      movable: () => this.h.movable?.() ?? null,
-      canPick: (sq, p) => (this.h.canPick ? this.h.canPick(sq, p) : true),
-      onMove: (f, t, pr) => this.h.onMove?.(f, t, pr),
-      onSquare: (sq) => (this.h.onSquare ? this.h.onSquare(sq) : false),
+      movable: () => (this.ex?.controls ? this.ex.movable() : this.h.movable?.() ?? null),
+      canPick: (sq, p) => (this.ex?.controls || !this.h.canPick ? true : this.h.canPick(sq, p)),
+      onMove: (f, t, pr) => (this.ex?.controls ? this.ex.onMove(f, t, pr) : this.h.onMove?.(f, t, pr)),
+      onSquare: (sq) => (!this.ex?.controls && this.h.onSquare ? this.h.onSquare(sq) : false),
     });
+    this.ex = new Explorer(this.board, this.wrap);
+    boardCol.append(this.ex.nav);
   }
 
-  destroy() { this.h = {}; this.dead = true; }
+  destroy() { this.h = {}; this.dead = true; this.ex.destroy(); }
 
   _show(fen, step) {
     this.boardCol.hidden = !fen;
@@ -82,6 +86,7 @@ export class StepPlayer {
     this.board.setPosition(fen, { lastMove: step.last || null });
     this.board.setArrows((step.arrows || []).map(([from, to, color]) => ({ from, to, color: color || 'var(--good)' })));
     this.board.setMarks(step.marks || {});
+    if (step.type !== 'stars') this.ex.push(fen, step.last || null, step.text ? `<p>${rich(step.text)}</p>` : '');
   }
 
   /** Muestra el paso y espera. Devuelve { points (0, 0.5 o 1), correct }. */
@@ -94,13 +99,18 @@ export class StepPlayer {
     const body = h('div', { class: 'step-body' });
     const fb = h('div', { class: 'fb' });
     const actions = h('div', { class: 'actions' });
-    this.panel.append(text, body, fb, actions);
+    this.ex.toLive();
+    this.ex.setFree(false);
+    this.ex.enabled = !graded; // en los exámenes no se navega
+    this.ex.color = step.orientation || (step.fen ? step.fen.split(' ')[1] : null);
+    this.panel.append(this.ex.box, text, body, fb, actions);
     this._show(step.fen, step);
 
     return new Promise((resolve) => {
       let tries = 0;
       const finish = (points) => {
         this.h = {};
+        if (!graded) this.ex.setFree(true); // ahora puedes probar otras jugadas
         actions.replaceChildren(h('button', { class: 'primary', onclick: () => resolve({ points, correct: points > 0 }) }, 'Continuar', icon('next')));
         actions.querySelector('button').focus();
       };
@@ -111,6 +121,7 @@ export class StepPlayer {
       switch (step.type) {
         case 'info':
         default: {
+          if (!graded) this.ex.setFree(true);
           actions.append(h('button', { class: 'primary', onclick: () => resolve({ points: 1, correct: true }) }, 'Siguiente', icon('next')));
           break;
         }
@@ -231,6 +242,7 @@ export class StepPlayer {
             this.board.setArrows([]);
             this.board.setMarks({ [m.to]: 'ok' });
             soundForMove(m, chess);
+            this.ex.push(chess.fen(), m, `<p>${rich(`✔ **${fmtSan(m.san)}**${step.success ? ' · ' + step.success : ''}`)}</p>`);
             k++;
             if (k < line.length && !chess.isCheckmate()) {
               busy = true;
@@ -241,7 +253,7 @@ export class StepPlayer {
               busy = false;
               this.board.setPosition(chess.fen(), { lastMove: r, animate: r });
               this.board.setMarks({});
-              if (r) soundForMove(r, chess);
+              if (r) { soundForMove(r, chess); this.ex.push(chess.fen(), r, `<p>${rich(`El rival responde **${fmtSan(r.san)}**.`)}</p>`); }
               if (k < line.length) { fb.className = 'fb good'; fb.textContent = '✔ ¡Bien! Sigue.'; return; }
             }
             k = line.length;
@@ -308,6 +320,7 @@ export class StepPlayer {
             moves++; upd();
             this.board.setPosition(chess.fen(), { lastMove: m });
             soundForMove(m, chess);
+            this.ex.push(chess.fen(), m, `<p>${rich(`**${fmtSan(m.san)}**`)}</p>`);
             if ((step.goal === 'mate' && chess.isCheckmate()) || (step.goal === 'promote' && m.promotion)) {
               over = true; good(step.success || '¡Objetivo conseguido!'); finish(1); return;
             }
@@ -320,7 +333,7 @@ export class StepPlayer {
             if (this.dead || over) return;
             const rm = r?.bestmove ? tryMove(chess, r.bestmove) : null;
             busy = false;
-            if (rm) { this.board.setPosition(chess.fen(), { lastMove: rm, animate: rm }); soundForMove(rm, chess); }
+            if (rm) { this.board.setPosition(chess.fen(), { lastMove: rm, animate: rm }); soundForMove(rm, chess); this.ex.push(chess.fen(), rm, `<p>${rich(`El rival responde **${fmtSan(rm.san)}**.`)}</p>`); }
             if (step.goal === 'promote' && !userPawnsOrQueen()) { fail('Han capturado tu peón. ¡Otra vez!'); return; }
             if (step.goal === 'hold') {
               if (chess.isDraw()) { over = true; good(step.success || '¡Tablas! Bien defendido.'); finish(1); return; }

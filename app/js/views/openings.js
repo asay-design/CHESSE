@@ -11,6 +11,7 @@ import { matchGame } from '../book.js';
 import { addActivity } from '../learn/progress.js';
 import { san as fmtSan } from '../notation.js';
 import { newGame } from './play.js';
+import { Explorer } from '../explore.js';
 
 const KEY = 'openings:state';
 const DAY = 86400000;
@@ -140,6 +141,15 @@ export async function playLine(lineId) {
   location.hash = '#/play';
 }
 
+/** Partida completa en la que el bot juega las líneas de un capítulo del curso. */
+export async function playChapter(chapterId) {
+  const rep = Object.values(REPERTOIRE).find((r) => r.chapters.some((c) => c.id === chapterId));
+  if (!rep) return;
+  const g = newGame({ level: settings.get('botLevel'), userColor: rep.color, time: 'inf', tc: null, coach: settings.get('coach') === 'on', rep: rep.id, line: chapterId });
+  await store.set('current', g);
+  location.hash = '#/play';
+}
+
 /** Siguiente línea del repertorio tras `lineId` (al aprender, la siguiente sin aprender). */
 function nextLine(lineId, st, preferNew) {
   const { rep } = findLine(lineId);
@@ -175,12 +185,14 @@ export async function viewTrain(root, mode, id) {
   } else lines = [id];
   let alive = true;
   const results = [];
+  let ui = null;
   (async () => {
     for (const lid of lines) {
       if (!alive) return;
       const r = await trainLine(root, lid, mode === 'learn' ? 'learn' : 'review', () => alive);
       if (!r) return;
       results.push(r);
+      ui = r.ui;
     }
     if (!alive) return;
     const st = await getState();
@@ -196,19 +208,20 @@ export async function viewTrain(root, mode, id) {
     const last = results.at(-1).id;
     const { line: lastLine } = findLine(last);
     const next = nextLine(last, st, mode === 'learn');
-    root.replaceChildren(h('div', { class: 'card result-card pass' },
-      h('div', { class: 'rc-icon' }, icon('book')),
-      h('h2', {}, mode === 'learn' ? 'Línea aprendida' : 'Repaso terminado'),
+    // el resultado va al panel: el tablero sigue ahí para repasar la línea o probar otras jugadas
+    ui.panel.replaceChildren(h('div', { class: 'result-inline' },
+      h('div', { class: 'coach-title' }, icon('book'), mode === 'learn' ? 'Línea aprendida' : 'Repaso terminado'),
       ...lines2.map((l) => h('p', { html: rich(l) })),
-      next ? h('div', { class: 'actions center' },
+      next ? h('div', { class: 'actions' },
         h('a', { class: 'button primary', href: lineHref(next, st) }, 'Siguiente línea: ' + next.name, icon('next'))) : '',
-      h('div', { class: 'actions center' },
+      h('div', { class: 'actions' },
         h('button', { onclick: () => playLine(last), title: 'Partida completa: el bot juega esta línea desde la primera jugada' }, icon('pawn'), 'Jugar la línea contra el bot'),
         h('button', { onclick: () => playFrom(last), title: 'El bot empieza desde la posición final de la línea' }, icon('pawn'), 'Jugar desde el final'),
         h('a', { class: 'button', href: `#/puzzles/play?mode=opening&op=${lastLine.chapter}`, title: 'Tácticas de partidas reales de este capítulo' }, icon('puzzle'), 'Puzzles de esta apertura')),
-      h('div', { class: 'actions center' },
+      h('div', { class: 'actions' },
         h('button', { onclick: () => viewTrain(root, 'review', last) }, icon('repeat'), 'Otra vez'),
         h('a', { class: 'button', href: '#/openings' }, icon('book'), 'Repertorio'))));
+    ui.ex.setFree(true);
   })();
   return () => { alive = false; };
 }
@@ -218,90 +231,29 @@ function trainLine(root, lineId, mode, alive) {
   const wrap = h('div', { class: 'board-wrap' });
   const panel = h('div', { class: 'lesson-panel card' });
   const bar = h('div', { class: 'bar' });
-  const nav = h('div', { class: 'nav' });
   const skip = h('a', { class: 'button', title: 'Pasar a la siguiente línea' }, icon('next'));
   getState().then((st) => { const n = nextLine(lineId, st, mode === 'learn'); if (n) { skip.href = lineHref(n, st); skip.title = 'Siguiente línea: ' + n.name; } else skip.hidden = true; });
+  const chess = new Chess();
+  let expect = null;
+  let resolveMove = null;
+  let ex = null;
+  const board = new Board(wrap, {
+    orientation: rep.color,
+    movable: () => (ex?.controls ? ex.movable() : expect ? rep.color : null),
+    onMove: (from, to, promotion) => (ex?.controls ? ex.onMove(from, to, promotion) : resolveMove?.({ from, to, promotion })),
+  });
+  // historial de la línea (ir hacia atrás) y líneas paralelas al terminar
+  ex = new Explorer(board, wrap, { color: rep.color });
   root.replaceChildren(h('div', { class: 'session' },
     h('div', { class: 'session-head' },
       h('a', { class: 'button', href: '#/openings', title: 'Salir' }, icon('x')),
       h('div', { class: 'grow' }, h('div', { class: 'stitle' }, `${rep.name} · ${line.name}${mode === 'learn' ? ' · aprender' : ' · repaso'}`), h('div', { class: 'progress' }, bar)),
       skip),
-    h('div', { class: 'layout' }, h('div', { class: 'board-col' }, wrap, nav), h('div', { class: 'side-col' }, panel))));
-  const chess = new Chess();
-  let expect = null;
-  let resolveMove = null;
-  // posiciones ya jugadas de la línea, para ir hacia atrás (flechas, rueda o botones)
-  const hist = [{ fen: chess.fen(), last: null, html: '<p class="muted">Posición inicial.</p>' }];
-  let view = null, stash = null;
-  const board = new Board(wrap, {
-    orientation: rep.color,
-    movable: () => (expect && view == null ? rep.color : null),
-    onMove: (from, to, promotion) => resolveMove?.({ from, to, promotion }),
-  });
+    h('div', { class: 'layout' }, h('div', { class: 'board-col' }, wrap, ex.nav), h('div', { class: 'side-col' }, ex.box, panel))));
   board.setPosition(chess.fen());
+  ex.push(chess.fen(), null, '<p class="muted">Posición inicial.</p>');
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const say = (html) => { panel.innerHTML = html; };
-  const record = (m, html) => { hist.push({ fen: chess.fen(), last: m, html }); renderNav(); };
-
-  function renderNav() {
-    const n = hist.length - 1, cur = view ?? n;
-    nav.replaceChildren(
-      h('button', { onclick: () => goTo(0), disabled: cur === 0, title: 'Inicio (↑)' }, icon('first')),
-      h('button', { onclick: () => goTo(cur - 1), disabled: cur === 0, title: 'Anterior (←)' }, icon('prev')),
-      h('button', { onclick: () => goTo(cur + 1), disabled: cur === n, title: 'Siguiente (→)' }, icon('next')),
-      h('button', { onclick: () => goTo(n), disabled: cur === n, title: 'Posición actual (↓)' }, icon('last')),
-    );
-  }
-  function exitView() {
-    if (view == null) return;
-    view = null;
-    wrap.classList.remove('viewing');
-    board.setPosition(chess.fen(), { lastMove: hist.at(-1).last });
-    board.setArrows(stash.arrows);
-    panel.innerHTML = stash.html;
-    stash = null;
-    renderNav();
-  }
-  function goTo(k) {
-    const n = hist.length - 1;
-    k = Math.max(0, Math.min(n, k));
-    if (k === n) { exitView(); return; }
-    if (k === view) return;
-    if (view == null) { stash = { arrows: board.arrows, html: panel.innerHTML }; board.setArrows([]); }
-    const fwd = k === (view ?? n) + 1;
-    view = k;
-    wrap.classList.add('viewing');
-    const e = hist[k];
-    board.setPosition(e.fen, { lastMove: e.last, animate: fwd ? e.last : null });
-    if (fwd && e.last) soundForMove(e.last, new Chess(e.fen));
-    panel.innerHTML = e.html + '<p class="muted small view-hint">Estás viendo una jugada anterior. Pulsa → o ⏭ para volver.</p>';
-    renderNav();
-  }
-  const onKey = (e) => {
-    if (!alive() || !wrap.isConnected) { window.removeEventListener('keydown', onKey); return; }
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
-    const n = hist.length - 1, cur = view ?? n;
-    if (e.key === 'ArrowLeft') goTo(cur - 1);
-    else if (e.key === 'ArrowRight') goTo(cur + 1);
-    else if (e.key === 'ArrowUp' || e.key === 'Home') goTo(0);
-    else if (e.key === 'ArrowDown' || e.key === 'End') goTo(n);
-    else return;
-    e.preventDefault();
-  };
-  window.addEventListener('keydown', onKey);
-  let wheelAcc = 0;
-  wrap.addEventListener('wheel', (e) => {
-    if (e.ctrlKey || hist.length < 2) return;
-    e.preventDefault();
-    const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
-    if (Math.sign(d) !== Math.sign(wheelAcc)) wheelAcc = 0;
-    wheelAcc += d;
-    if (Math.abs(wheelAcc) < 50) return;
-    const step = Math.sign(wheelAcc);
-    wheelAcc = 0;
-    goTo((view ?? hist.length - 1) + step);
-  }, { passive: false });
-  renderNav();
 
   return (async () => {
     let errors = 0;
@@ -311,12 +263,12 @@ function trainLine(root, lineId, mode, alive) {
       if (p.color !== rep.color) {
         await sleep(mode === 'learn' ? 700 : 450);
         if (!alive()) return null;
-        exitView(); // si estabas mirando jugadas anteriores, vuelves a la línea
+        ex.toLive(); // si estabas mirando jugadas anteriores, vuelves a la línea
         const m = tryMove(chess, p.uci);
         board.setPosition(chess.fen(), { lastMove: m, animate: m });
         soundForMove(m, chess);
         say(rich(`**${fmtSan(p.san)}** · ${p.comment}`));
-        record(m, rich(`**${fmtSan(p.san)}** · ${p.comment}`));
+        ex.push(chess.fen(), m, rich(`**${fmtSan(p.san)}** · ${p.comment}`));
         continue;
       }
       // tu jugada
@@ -340,7 +292,7 @@ function trainLine(root, lineId, mode, alive) {
         playSound('bad');
         board.setPosition(test.fen(), { lastMove: m });
         await sleep(600);
-        exitView();
+        ex.toLive();
         board.setPosition(chess.fen(), { lastMove: chess.history({ verbose: true }).at(-1) || null });
         board.setArrows([{ from: p.from, to: p.to, color: 'var(--good)' }]);
         say(prev + `<p class="fb bad">${rich(`${fmtSan(m.san)} no es tu jugada. En tu repertorio aquí se juega **${fmtSan(p.san)}**: ${p.comment}`)}</p>`);
@@ -352,11 +304,10 @@ function trainLine(root, lineId, mode, alive) {
       soundForMove(m, chess);
       if (!tries) playSound('good');
       say(rich(`✔ **${fmtSan(p.san)}** · ${p.comment}`));
-      record(m, rich(`**${fmtSan(p.san)}** · ${p.comment}`));
+      ex.push(chess.fen(), m, rich(`**${fmtSan(p.san)}** · ${p.comment}`));
     }
     bar.style.width = '100%';
     await sleep(700);
-    window.removeEventListener('keydown', onKey);
-    return { id: lineId, errors };
+    return { id: lineId, errors, ui: { panel, ex } };
   })();
 }
