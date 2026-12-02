@@ -170,6 +170,18 @@ input[type=range] { width: 100%; accent-color: var(--yellow); }
 .clock.low.running { background: var(--coral); color: #fff; }
 .clock.inf { color: var(--muted); padding: 3px 8px; }
 .status { font-weight: 600; margin-bottom: 8px; }
+.player-bar .who { display: flex; align-items: center; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; min-width: 0; }
+.caps { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: 18px; padding-left: 2px; }
+.cap-group { display: inline-flex; }
+.cap-group img { width: 18px; height: 18px; margin-right: -7px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
+.cap-group img:last-child { margin-right: 0; }
+.caps .adv { font-size: .8em; font-weight: 700; color: var(--muted); margin-left: 3px; }
+.board-wrap.viewing .board { outline: 3px solid var(--yellow); outline-offset: 2px; border-radius: 4px; }
+.view-note { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 10px; margin-bottom: 8px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--yellow); }
+.view-note > .ic { color: var(--yellow); flex: none; }
+.view-note > span { flex: 1 1 10em; min-width: 0; }
+.view-note button { flex: none; width: auto; margin-left: auto; padding: 5px 10px; font-size: .9em; }
+.play-nav { margin: 8px 0; }
 .result { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--panel2); }
 .result.win { background: #2d4a35; color: var(--yellow); }
 .result.loss { background: #4a2f2c; }

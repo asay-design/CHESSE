@@ -14,6 +14,7 @@ import { REPERTOIRE } from '../learn/content/aperturas.js';
 import { repForColor, bookState, pickBookMove } from '../book.js';
 import { endgame } from '../insights.js';
 import { findLesson } from '../learn/course.js';
+import { capturesEl } from '../material.js';
 
 // [minutos, incremento] · null = tiempo infinito
 const TIMES = { inf: null, '3+2': [3, 2], '5+0': [5, 0], '10+0': [10, 0], '15+10': [15, 10], '30+0': [30, 0] };
@@ -179,6 +180,10 @@ function gameScreen(root, g) {
   let hintLevel = 0;
   let coachBusy = false;
   let learned = {};
+  /** Jugada que se está viendo al ir hacia atrás (null = la posición actual). */
+  let viewPly = null;
+  let stash = null;
+  let caps = { w: null, b: null };
   const learnedReady = store.get('openings:state').then((s) => { learned = s?.lines || {}; });
   /** Estado del libro del repertorio (null si la partida no usa repertorio). */
   const book = () => (g.rep && !g.startFen ? bookState(g.rep, g.moves) : null);
@@ -205,14 +210,16 @@ function gameScreen(root, g) {
   const movesEl = h('div', { class: 'movelist' });
   const status = h('div', { class: 'status' });
   const coachEl = h('div', { class: 'coach', hidden: true });
+  const viewEl = h('div', { class: 'view-note', hidden: true });
+  const nav = h('div', { class: 'nav play-nav' });
   const actions = h('div', { class: 'actions' });
 
   const board = new Board(boardWrap, {
     orientation: g.userColor,
-    movable: () => (!g.result && !coachBusy && chess.turn() === g.userColor ? g.userColor : null),
+    movable: () => (viewPly == null && !g.result && !coachBusy && chess.turn() === g.userColor ? g.userColor : null),
     onMove: (from, to, promotion) => userMove(from, to, promotion),
     // premove: mientras piensa el bot puedes dejar preparada tu jugada
-    premovable: () => (!g.result && !coachBusy && chess.turn() !== g.userColor && settings.get('premove') !== 'off' ? g.userColor : null),
+    premovable: () => (viewPly == null && !g.result && !coachBusy && chess.turn() !== g.userColor && settings.get('premove') !== 'off' ? g.userColor : null),
     onPremove: () => showStatus(),
     onPremoveCancel: () => showStatus(),
   });
@@ -228,7 +235,7 @@ function gameScreen(root, g) {
 
   root.replaceChildren(h('div', { class: 'layout' },
     h('div', { class: 'board-col' }, topBar, boardWrap, botBar),
-    h('div', { class: 'side-col' }, status, coachEl, movesEl, actions)));
+    h('div', { class: 'side-col' }, status, viewEl, coachEl, movesEl, nav, actions)));
 
   function say(title, text, extra = []) {
     coachEl.hidden = false;
@@ -242,17 +249,101 @@ function gameScreen(root, g) {
       : h('span', { class: 'clock inf', title: 'Tiempo infinito' }, icon('infinity')));
     const botC = g.userColor === 'w' ? 'b' : 'w';
     const thinking = !g.result && chess.turn() === botC;
-    topBar.replaceChildren(h('span', { class: 'name' + (thinking ? ' thinking' : '') }, bot ? avatar(bot, 'small') : icon('bot'), botName), clk(botC));
-    botBar.replaceChildren(h('span', { class: 'name' }, icon('user'), 'Tú'), clk(g.userColor));
+    topBar.replaceChildren(h('div', { class: 'who' }, h('span', { class: 'name' + (thinking ? ' thinking' : '') }, bot ? avatar(bot, 'small') : icon('bot'), botName), caps[botC] || ''), clk(botC));
+    botBar.replaceChildren(h('div', { class: 'who' }, h('span', { class: 'name' }, icon('user'), 'Tú'), caps[g.userColor] || ''), clk(g.userColor));
   }
 
   function renderMoves() {
     const hist = chess.history();
-    const cell = (j) => h('span', { class: 'mv' + (j != null && j === hist.length - 1 ? ' cur' : '') }, j == null ? (hist.length ? '…' : '') : fmtSan(hist[j]));
+    const cur = (viewPly ?? hist.length) - 1;
+    const cell = (j) => (j == null
+      ? h('span', { class: 'mv' }, hist.length ? '…' : '')
+      : h('span', { class: 'mv' + (j === cur ? ' cur' : ''), onclick: () => goTo(j + 1) }, fmtSan(hist[j])));
     const rows = moveRows(g.startFen, hist.length).map((r) => h('div', { class: 'mrow' }, h('span', { class: 'num' }, r.num + '.'), cell(r.w), cell(r.b)));
     movesEl.replaceChildren(...rows);
-    movesEl.scrollTop = movesEl.scrollHeight;
+    const el = viewPly != null && movesEl.querySelector('.cur');
+    movesEl.scrollTop = el ? el.offsetTop - movesEl.clientHeight / 2 : movesEl.scrollHeight;
+    renderNav();
   }
+
+  // --- ir hacia atrás y adelante durante la partida (flechas, rueda, botones o clic en la jugada)
+  function renderNav() {
+    const n = g.moves.length, cur = viewPly ?? n;
+    nav.replaceChildren(
+      h('button', { onclick: () => goTo(0), disabled: cur === 0, title: 'Inicio (↑)' }, icon('first')),
+      h('button', { onclick: () => goTo(cur - 1), disabled: cur === 0, title: 'Anterior (←)' }, icon('prev')),
+      h('button', { onclick: () => goTo(cur + 1), disabled: cur === n, title: 'Siguiente (→)' }, icon('next')),
+      h('button', { onclick: () => goTo(n), disabled: cur === n, title: 'Posición actual (↓)' }, icon('last')),
+    );
+  }
+  function positionAt(k) {
+    const c = new Chess(g.startFen || undefined);
+    for (const u of g.moves.slice(0, k)) tryMove(c, u);
+    return c;
+  }
+  function updateCaps(c) { caps = { w: capturesEl(c, 'w'), b: capturesEl(c, 'b') }; }
+  /** Vuelve a la posición actual sin redibujar (lo hace quien llama). */
+  function exitView() {
+    if (viewPly == null) return;
+    viewPly = null;
+    boardWrap.classList.remove('viewing');
+    viewEl.hidden = true;
+    if (stash) { board.premoves = stash.premoves; board.arrows = stash.arrows; board.marks = stash.marks; stash = null; }
+  }
+  function goTo(k) {
+    const n = g.moves.length;
+    k = Math.max(0, Math.min(n, k));
+    if (k === n) { if (viewPly != null) { exitView(); refresh(false); } return; }
+    if (k === viewPly) return;
+    const prev = viewPly ?? n;
+    if (viewPly == null) {
+      // los premoves y las flechas del profesor son de la posición actual: se guardan
+      stash = { premoves: board.premoves, arrows: board.arrows, marks: board.marks };
+      board.premoves = []; board.arrows = []; board.marks = {};
+    }
+    viewPly = k;
+    const c = positionAt(k);
+    const last = c.history({ verbose: true }).at(-1);
+    board.setPosition(c.fen(), { lastMove: last ? { from: last.from, to: last.to } : null, animate: k === prev + 1 ? last : null });
+    if (k === prev + 1 && last) soundForMove(last, c);
+    boardWrap.classList.add('viewing');
+    let label = 'la posición inicial';
+    if (last) {
+      const num = +c.fen().split(' ')[5] - (last.color === 'b' ? 1 : 0);
+      label = `la jugada ${num}${last.color === 'w' ? '.' : '…'} ${fmtSan(last.san)}`;
+    }
+    viewEl.hidden = false;
+    viewEl.replaceChildren(icon('eye'), h('span', {}, 'Estás viendo ', h('strong', {}, label)),
+      h('button', { class: 'small', onclick: () => goTo(g.moves.length) }, 'Volver a la partida', icon('last')));
+    updateCaps(c);
+    bars();
+    renderMoves();
+  }
+  const onKey = (e) => {
+    // "Nueva" y "Revancha" reemplazan la pantalla: esta partida ya no escucha el teclado
+    if (destroyed || !boardWrap.isConnected) { window.removeEventListener('keydown', onKey); return; }
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const n = g.moves.length, cur = viewPly ?? n;
+    if (e.key === 'ArrowLeft') goTo(cur - 1);
+    else if (e.key === 'ArrowRight') goTo(cur + 1);
+    else if (e.key === 'ArrowUp' || e.key === 'Home') goTo(0);
+    else if (e.key === 'ArrowDown' || e.key === 'End') goTo(n);
+    else return;
+    e.preventDefault();
+  };
+  window.addEventListener('keydown', onKey);
+  let wheelAcc = 0;
+  boardWrap.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || !g.moves.length) return;
+    e.preventDefault();
+    const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+    if (Math.sign(d) !== Math.sign(wheelAcc)) wheelAcc = 0;
+    wheelAcc += d;
+    if (Math.abs(wheelAcc) < 50) return; // un paso por "clic" de la rueda; en el touchpad, cada 50 px
+    const step = Math.sign(wheelAcc);
+    wheelAcc = 0;
+    goTo((viewPly ?? g.moves.length) + step); // rueda abajo = adelante, arriba = atrás
+  }, { passive: false });
 
   function renderActions() {
     if (g.result) {
@@ -276,6 +367,8 @@ function gameScreen(root, g) {
   }
 
   function refresh(animate) {
+    exitView();
+    updateCaps(chess);
     const last = chess.history({ verbose: true }).at(-1);
     board.setPosition(chess.fen(), { lastMove: last ? { from: last.from, to: last.to } : null, animate: animate && last ? last : null });
     bars();
@@ -300,6 +393,7 @@ function gameScreen(root, g) {
 
   // ---------------- profesor
   async function hint() {
+    if (viewPly != null) { exitView(); refresh(false); }
     if (chess.turn() !== g.userColor || g.result) return;
     hintLevel = Math.min(3, hintLevel + 1);
     g.hints++;
@@ -324,6 +418,7 @@ function gameScreen(root, g) {
   }
 
   async function showThreat() {
+    if (viewPly != null) { exitView(); refresh(false); }
     say([icon('eye'), 'Amenaza del rival'], 'Mirando…');
     const fen = chess.fen();
     const t = await coach.threat(fen);
@@ -448,6 +543,7 @@ function gameScreen(root, g) {
     g.moves.push(m.from + m.to + (m.promotion || ''));
     applyClock(m.color);
     soundForMove(m, chess);
+    exitView(); // si estabas mirando jugadas anteriores, vuelves a la partida
     const pm = board.premoves[0] || null;
     if (bk?.next.length) { const after = book(); if (!after.next.length) bookEnded(after); }
     refresh(true);
@@ -566,6 +662,7 @@ function gameScreen(root, g) {
 
   return () => {
     destroyed = true;
+    window.removeEventListener('keydown', onKey);
     clearInterval(tickTimer);
     if (token) playEngine().cancel(token);
     coach.stop();
