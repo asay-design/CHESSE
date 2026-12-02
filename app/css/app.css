@@ -455,3 +455,6 @@ details.chapter summary { cursor: pointer; display: flex; align-items: center; g
 details.chapter summary::before { content: '▸'; color: var(--muted); transition: transform .15s; }
 details.chapter[open] summary::before { transform: rotate(90deg); }
 details.chapter .actions { margin: 6px 0; }
+.tips .tip.warn { box-shadow: inset 3px 0 0 var(--coral); }
+.tips .tip .coach-title { margin-bottom: 2px; }
+.rep-note { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: .95em; }

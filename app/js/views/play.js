@@ -12,6 +12,8 @@ import { addActivity } from '../learn/progress.js';
 import { rich } from '../learn/player.js';
 import { REPERTOIRE } from '../learn/content/aperturas.js';
 import { repForColor, bookState, pickBookMove } from '../book.js';
+import { endgame } from '../insights.js';
+import { findLesson } from '../learn/course.js';
 
 // [minutos, incremento] · null = tiempo infinito
 const TIMES = { inf: null, '3+2': [3, 2], '5+0': [5, 0], '10+0': [10, 0], '15+10': [15, 10], '30+0': [30, 0] };
@@ -181,6 +183,15 @@ function gameScreen(root, g) {
   /** Estado del libro del repertorio (null si la partida no usa repertorio). */
   const book = () => (g.rep && !g.startFen ? bookState(g.rep, g.moves) : null);
   const lineName = (ls) => (ls.length === 1 ? ls[0].name : REPERTOIRE[g.rep].name);
+  /** Con el profesor activo, avisa una vez de cada tipo de final y de su técnica. */
+  function endgameTip() {
+    if (!g.coach || g.result) return;
+    const e = endgame(chess.fen(), g.userColor);
+    if (!e || (g.egTips ||= []).includes(e.key)) return;
+    g.egTips.push(e.key);
+    const l = findLesson(e.lesson);
+    say([icon('flag'), 'Final: ' + e.title], e.text, l ? [h('a', { class: 'lesson-link', href: `#/learn/lesson/${e.lesson}` }, icon('cap'), `Lección: ${l.title}`)] : []);
+  }
   function bookEnded(after) {
     const l = after.ended[0] || after.lines[0];
     if (!l) return;
@@ -408,6 +419,7 @@ function gameScreen(root, g) {
     }
     await persist();
     renderActions();
+    endgameTip();
     botTurn();
   }
 
@@ -453,6 +465,7 @@ function gameScreen(root, g) {
       board.setPremove(null);
       status.append(h('span', { class: 'pre-info' }, n > 1 ? ` · Premoves cancelados: ${pm.from}→${pm.to} ya no era legal` : ' · Premove cancelado: ya no era legal'));
     }
+    endgameTip();
     if (g.coach) coach.prepare(chess.fen());
   }
 

@@ -9,6 +9,8 @@ import { san as fmtSan, line as fmtLine } from '../notation.js';
 import { icon } from '../icons.js';
 import { TAG_LESSON } from '../teacher.js';
 import { findLesson } from '../learn/course.js';
+import { gameInsights, repertoireCheck } from '../insights.js';
+import { rich } from '../learn/player.js';
 
 function lessonLink(id) {
   const l = id && findLesson(id);
@@ -29,6 +31,42 @@ export async function viewAnalysis(root, id) {
   let liveToken = null;
   const engine = await analysisEngine();
   const user = game.userColor;
+  // el profesor de estrategia: estructuras, final y repertorio (reglas sobre la posición)
+  const INS = user ? gameInsights(fens, user) : null;
+  const REP = repertoireCheck(game);
+  const lessonBtn = (id) => lessonLink(id);
+  const goBtn = (ply, label = 'Ver posición') => h('a', { href: '#', onclick: (e) => { e.preventDefault(); go(ply); } }, icon('eye'), label);
+  function repertoireCard() {
+    if (!REP) return '';
+    const { line, deviation: dv } = REP;
+    const moveLabel = (ply) => plyLabel(game.startFen, ply);
+    let text;
+    if (dv?.by === 'tú') text = `En **${moveLabel(dv.ply)}** te saliste de tu repertorio (**${line.name}**): jugaste **${fmtSan(A?.moves[dv.ply]?.san || dv.played)}** y tu línea dice **${fmtSan(dv.expected)}**. ${line.plies[dv.ply].comment}`;
+    else if (dv) text = `Seguiste tu repertorio (**${line.name}**) hasta que el rival jugó **${fmtSan(A?.moves[dv.ply]?.san || dv.played)}** en ${moveLabel(dv.ply)} (tu línea esperaba ${fmtSan(dv.expected)}). Desde ahí ya no había libro.`;
+    else if (REP.complete) text = `Jugaste la línea **${line.name}** completa, sin salirte de la teoría. ¡Bien!`;
+    else text = `La partida siguió tu repertorio (**${line.name}**) hasta donde llegó.`;
+    return h('div', { class: 'tip' + (dv?.by === 'tú' ? ' warn' : '') },
+      h('div', { class: 'coach-title' }, icon('book'), 'Tu repertorio'),
+      h('div', { html: rich(text) }),
+      h('div', { class: 'tip-links' },
+        dv ? goBtn(dv.ply + 1) : '',
+        h('a', { href: `#/openings/review/${line.id}` }, icon('repeat'), 'Repasar la línea'),
+        lessonBtn('curso-' + line.chapter)));
+  }
+  function insightCards() {
+    if (!INS) return [];
+    const out = [];
+    for (const st of INS.structures) out.push(h('div', { class: 'tip' },
+      h('div', { class: 'coach-title' }, icon('target'), st.title),
+      h('div', {}, st.text),
+      h('div', { class: 'tip-links' }, goBtn(st.ply), lessonBtn(st.lesson))));
+    const e = INS.endgame;
+    if (e) out.push(h('div', { class: 'tip' },
+      h('div', { class: 'coach-title' }, icon('flag'), `Final (desde ${plyLabel(game.startFen, e.ply - 1)}): ${e.title}`),
+      h('div', {}, e.text),
+      h('div', { class: 'tip-links' }, goBtn(e.ply), lessonBtn(e.lesson))));
+    return out;
+  }
 
   const evalBar = h('div', { class: 'evalbar' }, h('div', { class: 'fill' }), h('span', { class: 'evtxt' }));
   const boardWrap = h('div', { class: 'board-wrap' });
@@ -148,6 +186,7 @@ export async function viewAnalysis(root, id) {
     report.replaceChildren(
       tips.length ? h('div', { class: 'tips' }, h('div', { class: 'coach-title' }, icon('target'), 'Qué practicar'),
         ...tips.map((t) => h('div', { class: 'tip' }, t.text, h('div', { class: 'tip-links' }, lessonLink(t.lesson), h('a', { href: `#/puzzles/play?mode=theme&theme=${t.theme}` }, icon('puzzle'), `Puzzles de ${t.themeName}`))))) : h('div', { class: 'coach-title' }, icon('trophy'), 'Sin errores destacables. ¡Buena partida!'),
+      REP || INS?.structures.length || INS?.endgame ? h('div', { class: 'tips' }, h('div', { class: 'coach-title' }, icon('cap'), 'Apertura, planes y final'), repertoireCard(), ...insightCards()) : '',
       h('details', {}, h('summary', {}, 'Precisión por fases y tipos de jugada' + (user ? ' (tuyas)' : '')), phases, table),
     );
     header.replaceChildren(title,
@@ -175,6 +214,12 @@ export async function viewAnalysis(root, id) {
       (info.color === user || !user) && ['imprecision', 'error', 'grave'].includes(info.cls) ? lessonLink((info.tags || []).map((t) => TAG_LESSON[t]).find(Boolean)) : '',
       A.bestLines[idx - 1]?.length && info.cls !== 'mejor' && info.cls !== 'teorica'
         ? h('p', { class: 'muted' }, 'Mejor línea: ', fmtLine(fens[idx - 1], uciLineToSan(fens[idx - 1], A.bestLines[idx - 1], 6))) : '',
+      REP?.deviation && REP.deviation.ply === idx - 1
+        ? h('p', { class: 'rep-note', html: rich(REP.deviation.by === 'tú'
+          ? `**Tu repertorio** (${REP.line.name}): aquí tocaba **${fmtSan(REP.deviation.expected)}**. ${REP.line.plies[idx - 1].comment}`
+          : `**Fin del libro**: tu línea esperaba ${fmtSan(REP.deviation.expected)}; a partir de aquí, aplica los planes.`) }) : '',
+      INS?.endgame && INS.endgame.ply === idx
+        ? h('div', { class: 'rep-note' }, h('strong', {}, `Empieza el final: ${INS.endgame.title}. `), INS.endgame.text, ' ', lessonBtn(INS.endgame.lesson)) : '',
     );
   }
 
