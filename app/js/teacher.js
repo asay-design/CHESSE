@@ -5,6 +5,7 @@ import { Chess, PIECE_NAMES, PIECE_ARTICLE, VALUES, tryMove, uciLineToSan, mater
 import { san as fmtSan, line as fmtLine } from './notation.js';
 import { themeName } from './themes.js';
 import { narrate, narrateAgainst, motifName } from './combo.js';
+import { explainDiff, settle } from './evalterms.js';
 
 // motivo principal de una combinación → etiqueta del profesor (para el resumen y la lección)
 const AGAINST = { fork: 'forkAgainst', pin: 'pinAgainst', skewer: 'pinAgainst', discoveredAttack: 'discAgainst', discoveredCheck: 'discAgainst', doubleCheck: 'discAgainst',
@@ -131,6 +132,11 @@ export function explainMove(ctx) {
       tags.push('positional');
       const why = whyMove(ctx.fenBefore, ctx.bestLine);
       parts.push(`Era mejor ${fmtSan(bestSan)}${why ? ', que ' + why : ''} (${formatEval(whitePov(evB, ctx.mover))} en vez de ${formatEval(whitePov(evA, ctx.mover))}).`);
+      // en qué se nota en la posición: la evaluación desglosada tras las dos líneas
+      try {
+        const d = explainDiff(settle(ctx.fenBefore, ctx.bestLine, 4), settle(ctx.fenBefore, [ctx.uci, ...(ctx.refLine || [])], 4), ctx.mover);
+        if (d.length) parts.push(`Con la mejor, ${d.slice(0, 2).map((x) => x.text).join(' y ')}.`);
+      } catch (e) { console.warn(e); }
       if (bestSans.length >= 3) parts.push(`La idea: ${fmtLine(ctx.fenBefore, bestSans.slice(0, 4))}.`);
     }
     const tip = openingTip(ctx);

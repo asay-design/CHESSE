@@ -551,3 +551,9 @@ details.chapter .actions { margin: 6px 0; }
 .probe-asks { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .chip-btn { padding: 4px 10px; border-radius: 14px; font-size: .86em; }
 .probe-out p { margin: 6px 0; }
+.plan-opts { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.plan-opt { text-align: left; padding: 10px 12px; }
+.plan-opt.right { border-color: var(--sage); box-shadow: inset 3px 0 0 var(--sage); }
+.plan-opt.wrong { border-color: var(--coral); box-shadow: inset 3px 0 0 var(--coral); }
+.plan-opt.other { opacity: .7; }
+.tree-plans { margin: 8px 0; }

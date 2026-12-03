@@ -2,7 +2,8 @@
 // un árbol de ramas. Tocas un nodo y ves la posición, las explicaciones, qué
 // puede responder el rival y cómo vas con cada línea. Con ?game=<id> marca el
 // camino de una partida y dónde se salió de la teoría; con ?line=<id>, una línea.
-import { h, uciLineToSan } from '../util.js';
+import { h, uciLineToSan, Chess } from '../util.js';
+import { verifyPlans } from '../plans.js';
 import { Board } from '../board.js';
 import { icon } from '../icons.js';
 import { rich } from '../learn/player.js';
@@ -117,12 +118,30 @@ export async function viewTree(root, repId, params) {
             h('span', { class: 'grow small' }, l.name, h('span', { class: 'muted' }, ' · ' + (s === 'new' ? 'nueva' : s === 'due' ? 'toca repasar' : `repaso en ${d} ${d === 1 ? 'día' : 'días'}`))),
             h('a', { class: 'button', href: lineHref(l, st), title: s === 'new' ? 'Aprender' : 'Repasar' }, icon('target')));
         })),
+      planBox(n),
       h('div', { class: 'actions' },
         h('a', { class: 'button primary', href: lineHref(target, st), title: target.name }, icon(lineState(st, target.id) === 'new' ? 'plus' : 'repeat'), lineState(st, target.id) === 'new' ? 'Aprender esta rama' : 'Repasar esta rama'),
         h('button', { onclick: () => playFromFen(n.fenAfter, rep.color, `${rep.name}: ${pliesText(n.plies.slice(-2))}`), title: 'Partida contra el bot desde esta posición' }, icon('pawn'), 'Jugar desde aquí')),
       ch ? h('div', { class: 'actions' },
         h('a', { class: 'button', href: `#/learn/lesson/curso-${ch.id}` }, icon('cap'), 'Lección: ' + ch.name),
         h('a', { class: 'button', href: `#/puzzles/play?mode=opening&op=${ch.id}`, title: 'Tácticas de partidas reales de este capítulo' }, icon('puzzle'), 'Puzzles')) : '');
+  }
+
+  // planes que el motor confirma en la posición del nodo (si te toca a ti)
+  function planBox(n) {
+    if (new Chess(n.fenAfter).turn() !== rep.color) return '';
+    const out = h('div', { class: 'probe-out' });
+    const btn = h('button', { class: 'chip-btn', onclick: async () => {
+      btn.disabled = true;
+      out.replaceChildren(h('p', { class: 'muted small' }, 'Preguntando al motor…'));
+      const V = await verifyPlans(n.fenAfter, undefined, { checkOthers: 0 });
+      const ok = V.plans.filter((p) => p.ok).slice(0, 3);
+      out.replaceChildren(...(ok.length
+        ? ok.map((p) => h('p', { class: 'small', html: rich(`✔ **${p.name}** (${p.label}): ${p.idea}${p.why ? '; con esto ' + p.why : ''}.`) }))
+        : [h('p', { class: 'small', html: rich(V.best ? `Aquí manda la jugada concreta **${V.best.label}**.` : 'Sin respuesta del motor.') })]));
+      btn.disabled = false;
+    } }, icon('target'), ' Planes en esta posición');
+    return h('div', { class: 'tree-plans' }, btn, out);
   }
 
   const chips = h('div', { class: 'tree-chips' },

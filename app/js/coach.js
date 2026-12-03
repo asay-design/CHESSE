@@ -7,6 +7,7 @@ import { explainMove, whyMove } from './teacher.js';
 import { san as fmtSan, line as fmtLine } from './notation.js';
 import { load, other, hangingPieces, backRankWeak, see } from './tactics.js';
 import { narrate } from './combo.js';
+import { rivalPlan } from './rival.js';
 
 const DEPTH = 12; // posiciones tranquilas
 const DEEP = 16; // con táctica en el aire (o si la jugada parece dudosa)
@@ -96,7 +97,7 @@ export class Coach {
       evBefore, evAfter, bestLine: b.pv, refLine: a.pv, prevCls: null, ply: 99, piece: m.piece, moveFrom: m.from, moverHistory: [],
     });
     // sin revelar la solución: quitamos las frases que dicen la mejor jugada
-    const clean = text.split(/(?<=\.)\s+/).filter((s) => !/^(Era mejor|Había que jugar|La idea:|Había \d|Se te escapó|La combinación:)/.test(s)).join(' ');
+    const clean = text.split(/(?<=\.)\s+/).filter((s) => !/^(Era mejor|Había que jugar|La idea:|Había \d|Se te escapó|La combinación:|Con la mejor)/.test(s)).join(' ');
     const reply = a.pv[0];
     const replySan = reply ? uciLineToSan(c.fen(), [reply])[0] : null;
     return {
@@ -157,7 +158,11 @@ export class Coach {
     else if (N?.main && N.main !== 'quietMove' && N.gain > 0) text = `El rival amenaza: ${N.summary}`;
     else if (m.captured && swing < 0) text = `El rival amenaza ${fmtSan(m.san)}, capturando tu ${PIECE_NAMES[m.captured]}.`;
     else if (swing < 0) text = `El rival amenaza ${fmtSan(m.san)} y ganaría material.`;
-    else text = `No hay una amenaza seria. La idea del rival sería ${fmtSan(m.san)}.`;
+    else {
+      // sin amenaza táctica: su plan de posición y cómo impedirlo
+      const P = await rivalPlan(fen, mine).catch(() => null);
+      text = P ? `No hay una amenaza táctica. ${P.text}${P.prophylaxis ? ' ' + P.prophylaxis.text : ''}` : `No hay una amenaza seria. La idea del rival sería ${fmtSan(m.san)}.`;
+    }
     return { text, arrow: { from: m.from, to: m.to }, capture: swing < 0 || (l.mate != null && l.mate > 0) };
   }
 }

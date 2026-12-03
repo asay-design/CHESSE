@@ -99,6 +99,7 @@ export async function viewOpenings(root) {
         next ? h('a', { class: 'button primary', href: `#/openings/learn/${next.id}` }, icon('plus'), 'Aprender: ' + next.name) : h('span', { class: 'hl' }, icon('trophy'), ' Todas las líneas aprendidas'),
         due.length ? h('a', { class: 'button', href: `#/openings/review/${rep.id}` }, icon('repeat'), 'Repasar', h('b', { class: 'pill' }, due.length)) : '',
         h('a', { class: 'button', href: `#/openings/tree/${rep.id}`, title: 'Todas las líneas como un árbol de ramas' }, icon('tree'), 'Árbol'),
+        h('a', { class: 'button', href: `#/openings/plan/${rep.id}`, title: 'Al final de tus líneas: ¿qué plan funciona? El motor lo comprueba' }, icon('target'), 'Elige el plan'),
         h('button', { title: 'Partida completa: el bot juega las líneas de este repertorio', onclick: () => playRep(rep.id) }, icon('pawn'), 'Jugar contra el bot')),
       h('details', { class: 'rep-stats-wrap' }, h('summary', {}, icon('chart'), ' Tus partidas con este repertorio', stats[rep.id]?.games ? h('b', { class: 'pill' }, stats[rep.id].games) : ''), statsBlock(rep, stats[rep.id])),
       ...rep.chapters.map((ch) => {

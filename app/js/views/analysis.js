@@ -12,6 +12,9 @@ import { findLesson } from '../learn/course.js';
 import { gameInsights, repertoireCheck } from '../insights.js';
 import { rich } from '../learn/player.js';
 import { threatOf, ifAccepts, isSacrifice, temptations } from '../probe.js';
+import { positionReport } from '../evalterms.js';
+import { weaknesses, rivalPlan } from '../rival.js';
+import { verifyPlans, whyNotPlan } from '../plans.js';
 
 function lessonLink(id) {
   const l = id && findLesson(id);
@@ -257,6 +260,28 @@ export async function viewAnalysis(root, id) {
     }
     if (played !== best && isSacrifice(fen, played)) ask('¿Y si aceptaba tu sacrificio?', 'Qué pasaba si el rival capturaba', () => ifAccepts(fen, played));
     ask('¿Capturas o jaques tentadores?', 'Las capturas y jaques que parecen buenos aquí pero no lo son', () => temptations(fen, { skip: [played] }));
+    // fase 10: leer la posición y al rival, y planes que el motor confirma
+    const me = user || moves[i].color;
+    const now = fens[i + 1];
+    ask('Leer la posición', 'Quién está mejor en cada aspecto: rey, piezas, peones, casillas…', async () => {
+      const R = positionReport(now, me);
+      return R.lines.length ? R.lines.map((l) => ({ text: (l.good ? '✔ ' : '✖ ') + l.text })) : [{ text: 'Posición equilibrada en todos los aspectos.' }];
+    });
+    ask('¿Qué quiere el rival?', 'Sus puntos débiles, su plan y cómo impedirlo', async () => {
+      const W = weaknesses(now, me === 'w' ? 'b' : 'w').slice(0, 3).map((w) => ({ text: '• ' + w.text }));
+      const P = await rivalPlan(now, me);
+      return [...(P ? [{ text: P.text, arrow: P.arrow }] : []), ...(P?.prophylaxis ? [{ text: P.prophylaxis.text }] : []), ...(W.length ? [{ text: '**Sus puntos débiles:**' }, ...W] : [])];
+    });
+    const planFen = new Chess(now).turn() === me ? now : fen;
+    ask('Planes', 'Planes típicos de esta posición que el motor confirma', async () => {
+      const V = await verifyPlans(planFen);
+      const ok = V.plans.filter((p) => p.ok).slice(0, 3);
+      const bad = V.plans.filter((p) => !p.ok && p.line).slice(0, 1);
+      const res = ok.map((p) => ({ text: `✔ **${p.name}** (${p.label}): ${p.idea}${p.why ? '; con esto ' + p.why : ''}.`, arrow: { from: p.move.slice(0, 2), to: p.move.slice(2, 4), color: 'var(--good)' } }));
+      if (!ok.length && V.best) res.push({ text: `Ningún plan típico encaja: aquí manda la jugada concreta **${V.best.label}**.` });
+      for (const p of bad) res.push({ text: `✖ ${p.name}: ${whyNotPlan(planFen, p)}` });
+      return res;
+    });
     return h('div', { class: 'probe' }, h('div', { class: 'small muted' }, icon('search'), ' Preguntas al motor'), h('div', { class: 'probe-asks' }, ...asks), out);
   }
 

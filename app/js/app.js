@@ -10,6 +10,7 @@ import { dueLessonReviews } from './learn/progress.js';
 import { viewOpenings, viewTrain, dueLines } from './views/openings.js';
 import { viewTree } from './views/tree.js';
 import { viewCalc } from './views/calc.js';
+import { viewPlanPick } from './views/planpick.js';
 import { viewProgress } from './views/progress.js';
 import { viewCoords } from './views/coords.js';
 import { viewVisual } from './views/visual.js';
@@ -46,7 +47,7 @@ async function route() {
         else cleanup = await viewLearn(main);
         break;
       case 'progress': cleanup = await viewProgress(main); break;
-      case 'openings': cleanup = seg[1] === 'tree' ? await viewTree(main, seg[2], params) : seg[1] ? await viewTrain(main, seg[1], seg[2]) : await viewOpenings(main); break;
+      case 'openings': cleanup = seg[1] === 'tree' ? await viewTree(main, seg[2], params) : seg[1] === 'plan' ? await viewPlanPick(main, seg[2]) : seg[1] ? await viewTrain(main, seg[1], seg[2]) : await viewOpenings(main); break;
       case 'play': cleanup = await viewPlay(main); break;
       case 'analysis': cleanup = await viewAnalysis(main, seg[1]); break;
       case 'puzzles': cleanup = seg[1] === 'play' ? await viewPuzzlePlay(main, params) : seg[1] === 'calc' ? await viewCalc(main, seg[2]) : await viewPuzzlesHome(main); break;
