@@ -9,6 +9,7 @@ import { viewLearn, viewLesson, viewExam, viewReview, viewPlacement } from './vi
 import { dueLessonReviews } from './learn/progress.js';
 import { viewOpenings, viewTrain, dueLines } from './views/openings.js';
 import { viewTree } from './views/tree.js';
+import { viewCalc } from './views/calc.js';
 import { viewProgress } from './views/progress.js';
 import { viewCoords } from './views/coords.js';
 import { viewVisual } from './views/visual.js';
@@ -48,7 +49,7 @@ async function route() {
       case 'openings': cleanup = seg[1] === 'tree' ? await viewTree(main, seg[2], params) : seg[1] ? await viewTrain(main, seg[1], seg[2]) : await viewOpenings(main); break;
       case 'play': cleanup = await viewPlay(main); break;
       case 'analysis': cleanup = await viewAnalysis(main, seg[1]); break;
-      case 'puzzles': cleanup = seg[1] === 'play' ? await viewPuzzlePlay(main, params) : await viewPuzzlesHome(main); break;
+      case 'puzzles': cleanup = seg[1] === 'play' ? await viewPuzzlePlay(main, params) : seg[1] === 'calc' ? await viewCalc(main, seg[2]) : await viewPuzzlesHome(main); break;
       case 'games': cleanup = await viewGames(main); break;
       case 'settings': cleanup = viewSettings(main); break;
       default: location.hash = '#/learn';

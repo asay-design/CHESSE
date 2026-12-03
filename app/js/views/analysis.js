@@ -11,6 +11,7 @@ import { TAG_LESSON } from '../teacher.js';
 import { findLesson } from '../learn/course.js';
 import { gameInsights, repertoireCheck } from '../insights.js';
 import { rich } from '../learn/player.js';
+import { threatOf, ifAccepts, isSacrifice, temptations } from '../probe.js';
 
 function lessonLink(id) {
   const l = id && findLesson(id);
@@ -211,7 +212,7 @@ export async function viewAnalysis(root, id) {
     const num = plyLabel(game.startFen, idx - 1) + ' ';
     coach.replaceChildren(
       h('div', { class: 'coach-title' }, badge(info.cls), ` ${who}: ${num}${fmtSan(info.san)} — ${CLASSES[info.cls].label}`),
-      h('p', {}, info.comment),
+      h('p', { html: rich(info.comment || '') }),
       (info.color === user || !user) && ['imprecision', 'error', 'grave'].includes(info.cls) ? lessonLink((info.tags || []).map((t) => TAG_LESSON[t]).find(Boolean)) : '',
       A.bestLines[idx - 1]?.length && info.cls !== 'mejor' && info.cls !== 'teorica'
         ? h('p', { class: 'muted' }, 'Mejor línea: ', fmtLine(fens[idx - 1], uciLineToSan(fens[idx - 1], A.bestLines[idx - 1], 6))) : '',
@@ -221,7 +222,42 @@ export async function viewAnalysis(root, id) {
           : `**Fin del libro**: tu línea esperaba ${fmtSan(REP.deviation.expected)}; a partir de aquí, aplica los planes.`) }) : '',
       INS?.endgame && INS.endgame.ply === idx
         ? h('div', { class: 'rep-note' }, h('strong', {}, `Empieza el final: ${INS.endgame.title}. `), INS.endgame.text, ' ', lessonBtn(INS.endgame.lesson)) : '',
+      probeBox(),
     );
+  }
+
+  // ---------- preguntas al motor (fase 9) ----------
+  let probeSeq = 0;
+  function probeBox() {
+    const i = idx - 1;
+    const fen = fens[i];
+    const best = A.bestLines[i]?.[0];
+    const played = moves[i].from + moves[i].to + (moves[i].promotion || '');
+    const out = h('div', { class: 'probe-out' });
+    const asks = [];
+    const ask = (label, title, fn) => asks.push(h('button', { class: 'chip-btn', title, onclick: async (e) => {
+      const seq = ++probeSeq;
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      out.replaceChildren(h('p', { class: 'muted small' }, 'Preguntando al motor…'));
+      try {
+        const res = await fn();
+        if (seq !== probeSeq || idx !== i + 1) return; // ya estás en otra jugada
+        const list = Array.isArray(res) ? res : res ? [res] : [];
+        out.replaceChildren(...(list.length ? list.map((r) => h('p', { class: 'small', html: rich(r.text) })) : [h('p', { class: 'muted small' }, 'Nada que destacar aquí.')]));
+        const arrows = list.map((r) => r.arrow).filter(Boolean);
+        if (arrows.length) board.setArrows(arrows);
+      } catch (err) { console.error(err); out.replaceChildren(h('p', { class: 'muted small' }, 'El motor no pudo responder.')); }
+      finally { btn.disabled = false; }
+    } }, label));
+    if (best) {
+      const bestSan = uciLineToSan(fen, [best])[0];
+      ask(best === played ? '¿Qué amenaza esta jugada?' : `¿Qué amenazaba ${fmtSan(bestSan)}?`, 'Qué harías después si el rival no respondiera', () => threatOf(fen, best));
+      if (isSacrifice(fen, best)) ask(`¿Y si acepta el sacrificio?`, `Qué pasa si el rival captura tras ${fmtSan(bestSan)}`, () => ifAccepts(fen, best));
+    }
+    if (played !== best && isSacrifice(fen, played)) ask('¿Y si aceptaba tu sacrificio?', 'Qué pasaba si el rival capturaba', () => ifAccepts(fen, played));
+    ask('¿Capturas o jaques tentadores?', 'Las capturas y jaques que parecen buenos aquí pero no lo son', () => temptations(fen, { skip: [played] }));
+    return h('div', { class: 'probe' }, h('div', { class: 'small muted' }, icon('search'), ' Preguntas al motor'), h('div', { class: 'probe-asks' }, ...asks), out);
   }
 
   function renderMoves() {

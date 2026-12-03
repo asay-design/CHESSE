@@ -16,7 +16,8 @@ import { analysisEngine } from '../engine.js';
 import { Board } from '../board.js';
 import { icon } from '../icons.js';
 import { Explorer } from '../explore.js';
-import { buildTree, renderTree, pliesText } from '../optree.js';
+import { buildTree, renderTree, pliesText, loadPopularity } from '../optree.js';
+import { narrateAgainst } from '../combo.js';
 import { store } from '../store.js';
 
 /** Texto con **negrita** y saltos de línea (contenido propio de la app). */
@@ -52,6 +53,8 @@ async function refutation(fenAfter, wrong) {
   const opp = mine === 'w' ? 'b' : 'w';
   const arrow = { from: l.pv[0].slice(0, 2), to: l.pv[0].slice(2, 4) };
   const youEval = -evalToCp(l); // desde tu punto de vista
+  const N = narrateAgainst(fenAfter, l.pv, { maxPlies: 9 });
+  if (N?.main && N.main !== 'quietMove' && (N.mate || N.gain > 0)) return { arrow, text: `Si juegas ${fmtSan(wrong.san)}: ${N.summary}` };
   if (l.mate != null && l.mate > 0) {
     return { arrow, text: `Si juegas ${fmtSan(wrong.san)}, el rival da mate: ${fmtLine(fenAfter, uciLineToSan(fenAfter, l.pv, l.mate * 2 - 1))}.` };
   }
@@ -86,7 +89,7 @@ export class StepPlayer {
     const { rep, chapter, mastery } = step.tree;
     const st = mastery ? await store.get('openings:state') : null;
     const cap = h('div', { class: 'small tree-cap muted' }, 'Toca un nodo del árbol para ver la posición.');
-    const view = renderTree(buildTree(rep, { chapter }), {
+    const view = renderTree(buildTree(rep, { chapter, pop: await loadPopularity() }), {
       st, layout: 'tall',
       onSelect: (n) => {
         const last = n.plies.at(-1);

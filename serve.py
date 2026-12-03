@@ -139,6 +139,7 @@ def find_stockfish():
 # --------------------------------------------------------------------- HTTP
 class Handler(http.server.SimpleHTTPRequestHandler):
     engine = None
+    engines = []  # [principal, apoyo]: el profesor analiza dos posiciones a la vez
     extensions_map = {
         **http.server.SimpleHTTPRequestHandler.extensions_map,
         ".wasm": "application/wasm",
@@ -176,7 +177,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     e.start()
             except Exception as ex:  # noqa: BLE001
                 return self._json(200, {"available": False, "error": str(ex)})
-            return self._json(200, {"available": True, "name": e.name, "threads": e.threads})
+            return self._json(200, {"available": True, "name": e.name, "threads": e.threads, "engines": len(self.engines)})
         return super().do_GET()
 
     def do_POST(self):
@@ -184,12 +185,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._json(404, {"error": "sin motor nativo"})
         n = int(self.headers.get("Content-Length") or 0)
         data = json.loads(self.rfile.read(n) or b"{}")
+        eng = self.engines[int(data.get("slot") or 0) % len(self.engines)] if self.engines else self.engine
         if self.path == "/api/stop":
-            self.engine.stop()
+            eng.stop()
             return self._json(200, {"ok": True})
         if self.path == "/api/analyse":
             try:
-                res = self.engine.analyse(data["fen"], data.get("depth"), data.get("movetime"),
+                res = eng.analyse(data["fen"], data.get("depth"), data.get("movetime"),
                                           int(data.get("multipv") or 1))
                 return self._json(200, res)
             except Exception as ex:  # noqa: BLE001
@@ -249,7 +251,9 @@ def main():
     sf = None if a.no_native else find_stockfish()
     if sf:
         Handler.engine = NativeStockfish(sf, a.threads, 256)
-        print(f"Motor nativo para el análisis: {sf} ({a.threads} hilos)")
+        helper = max(1, a.threads // 2)
+        Handler.engines = [Handler.engine, NativeStockfish(sf, helper, 128)]
+        print(f"Motor nativo para el análisis: {sf} ({a.threads} hilos + otro de apoyo con {helper})")
     else:
         print("Análisis con el Stockfish del navegador (instala `stockfish` para usar el nativo).")
 

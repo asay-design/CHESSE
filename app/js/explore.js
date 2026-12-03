@@ -13,6 +13,7 @@ import { Chess, h, tryMove, uciLineToSan, materialSwing, materialWord, evalToCp,
 import { san as fmtSan } from './notation.js';
 import { analysisEngine } from './engine.js';
 import { whyMove } from './teacher.js';
+import { narrateAgainst } from './combo.js';
 import { icon } from './icons.js';
 
 const rich = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
@@ -65,7 +66,9 @@ export async function explainAlternative(before, m, after) {
   const replySan = reply ? uciLineToSan(after, [reply], 1)[0] : null;
   const refArrow = reply ? { from: reply.slice(0, 2), to: reply.slice(2, 4), color: 'var(--coral)' } : null;
   let fail;
-  if (lb.mate != null && lb.mate > 0) fail = `Si juegas ${fmtSan(m.san)}, el rival da mate empezando por **${fmtSan(replySan)}**.`;
+  const N = lb?.pv?.length ? narrateAgainst(after, lb.pv, { maxPlies: 9 }) : null;
+  if (N?.main && N.main !== 'quietMove' && (N.mate || N.gain > 0)) fail = `**${fmtSan(m.san)}** falla: ${N.summary}`;
+  else if (lb.mate != null && lb.mate > 0) fail = `Si juegas ${fmtSan(m.san)}, el rival da mate empezando por **${fmtSan(replySan)}**.`;
   else {
     const gain = materialSwing(after, lb.pv, m.color === 'w' ? 'b' : 'w', 8);
     if (gain > 0) fail = `Si juegas ${fmtSan(m.san)}, el rival responde **${fmtSan(replySan)}** y gana ${materialWord(gain)}.`;

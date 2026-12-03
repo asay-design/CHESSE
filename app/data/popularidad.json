@@ -1,0 +1,362 @@
+[
+{
+"name": "Caro-Kann Defense",
+"san": "e4 c6",
+"n": 71451
+},
+{
+"name": "Scotch Game",
+"san": "e4 e5 Nf3 Nc6 d4",
+"n": 35251
+},
+{
+"name": "Caro-Kann Defense: Advance Variation",
+"san": "e4 c6 d4 d5 e5",
+"n": 13341
+},
+{
+"name": "Caro-Kann Defense: Exchange Variation",
+"san": "e4 c6 d4 d5 exd5",
+"n": 7782
+},
+{
+"name": "Scotch Game: Scotch Gambit",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Bc4",
+"n": 7427
+},
+{
+"name": "Caro-Kann Defense: Two Knights Attack",
+"san": "e4 c6 Nc3 d5 Nf3",
+"n": 5284
+},
+{
+"name": "Scotch Game: Classical Variation",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5",
+"n": 4541
+},
+{
+"name": "Caro-Kann Defense: Classical Variation",
+"san": "e4 c6 d4 d5 Nd2 dxe4 Nxe4 Bf5",
+"n": 4250
+},
+{
+"name": "Caro-Kann Defense: Panov Attack",
+"san": "e4 c6 d4 d5 exd5 cxd5 c4",
+"n": 3982
+},
+{
+"name": "Scotch Game: Schmidt Variation",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6",
+"n": 3081
+},
+{
+"name": "Caro-Kann Defense: Hillbilly Attack",
+"san": "e4 c6 Bc4",
+"n": 2650
+},
+{
+"name": "Caro-Kann Defense: Tartakower Variation",
+"san": "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Nxf6+ exf6",
+"n": 2319
+},
+{
+"name": "Caro-Kann Defense: Accelerated Panov Attack",
+"san": "e4 c6 c4",
+"n": 2300
+},
+{
+"name": "Scotch Game: Lolli Variation",
+"san": "e4 e5 Nf3 Nc6 d4 Nxd4",
+"n": 2088
+},
+{
+"name": "Caro-Kann Defense: Main Line",
+"san": "e4 c6 d4 d5 Nd2 dxe4 Nxe4",
+"n": 1607
+},
+{
+"name": "Scotch Game: Haxo Gambit",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Bc4 Bc5",
+"n": 1569
+},
+{
+"name": "Caro-Kann Defense: Karpov Variation",
+"san": "e4 c6 d4 d5 Nd2 dxe4 Nxe4 Nd7",
+"n": 1198
+},
+{
+"name": "Scotch Game: Benima Defense",
+"san": "e4 e5 Nf3 Nc6 Bc4 Be7 d4 exd4",
+"n": 1122
+},
+{
+"name": "Caro-Kann Defense: Breyer Variation",
+"san": "e4 c6 d3",
+"n": 1075
+},
+{
+"name": "Scotch Game: Mieses Variation",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nxc6 bxc6 e5",
+"n": 706
+},
+{
+"name": "Caro-Kann Defense: Campomanes Attack",
+"san": "e4 c6 d4 d5 Nc3 Nf6",
+"n": 554
+},
+{
+"name": "Scotch Game: Potter Variation",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5 Nb3",
+"n": 531
+},
+{
+"name": "Caro-Kann Defense: Endgame Offer",
+"san": "e4 c6 Nf3 d5 d3",
+"n": 520
+},
+{
+"name": "Caro-Kann Defense: von Hennig Gambit",
+"san": "e4 c6 d4 d5 Nc3 dxe4 Bc4",
+"n": 451
+},
+{
+"name": "Caro-Kann Defense: Rasa-Studier Gambit",
+"san": "e4 c6 d4 d5 Nc3 dxe4 f3",
+"n": 396
+},
+{
+"name": "Caro-Kann Defense: Alien Gambit",
+"san": "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7",
+"n": 382
+},
+{
+"name": "Caro-Kann Defense: Forgacs Variation",
+"san": "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Nxf6+ exf6 Bc4",
+"n": 339
+},
+{
+"name": "Scotch Game: Modern Defense",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Qh4 Nc3 Bb4",
+"n": 335
+},
+{
+"name": "Caro-Kann Defense: Goldman Variation",
+"san": "e4 c6 Nc3 d5 Qf3",
+"n": 318
+},
+{
+"name": "Caro-Kann Defense: Euwe Attack",
+"san": "e4 c6 b3",
+"n": 302
+},
+{
+"name": "Caro-Kann Defense: Bronstein-Larsen Variation",
+"san": "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Nxf6+ gxf6",
+"n": 281
+},
+{
+"name": "Caro-Kann Defense: Alekhine Gambit",
+"san": "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Bd3",
+"n": 250
+},
+{
+"name": "Scotch Game: Malaniuk Variation",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bb4+",
+"n": 248
+},
+{
+"name": "Caro-Kann Defense: Modern Variation",
+"san": "e4 c6 d4 d5 Nd2",
+"n": 229
+},
+{
+"name": "Caro-Kann Defense: Ulysses Gambit",
+"san": "e4 c6 d4 d5 Nf3 dxe4 Ng5",
+"n": 227
+},
+{
+"name": "Caro-Kann Defense: Apocalypse Attack",
+"san": "e4 c6 Nf3 d5 exd5 cxd5 Ne5",
+"n": 220
+},
+{
+"name": "Scotch Game: Blumenfeld Attack",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5 Be3 Qf6 Nb5",
+"n": 209
+},
+{
+"name": "Caro-Kann Defense: Gurgenidze System",
+"san": "e4 c6 d4 d5 Nc3 g6",
+"n": 182
+},
+{
+"name": "Scotch Game: Steinitz Variation",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Qh4",
+"n": 182
+},
+{
+"name": "Scotch Game: Ghulam-Kassim Variation",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nxd4 Qxd4 d6 Bd3",
+"n": 94
+},
+{
+"name": "Scotch Game: Relfsson Gambit",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Bb5",
+"n": 93
+},
+{
+"name": "Scotch Game: Vitzthum Attack",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Bc4 Bc5 Ng5 Nh6 Qh5",
+"n": 85
+},
+{
+"name": "Scotch Game: Paulsen Attack",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5 Be3 Qf6 c3 Nge7 Bb5",
+"n": 78
+},
+{
+"name": "Caro-Kann Defense: Mieses Gambit",
+"san": "e4 c6 d4 d5 Be3",
+"n": 50
+},
+{
+"name": "Caro-Kann Defense: Gurgenidze Counterattack",
+"san": "e4 c6 d4 d5 Nc3 b5",
+"n": 45
+},
+{
+"name": "Scotch Game: Horwitz Attack",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Qh4 Nb5",
+"n": 45
+},
+{
+"name": "Scotch Game: Alekhine Gambit",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 e5",
+"n": 32
+},
+{
+"name": "Caro-Kann Defense: Masi Variation",
+"san": "e4 c6 d4 Nf6",
+"n": 31
+},
+{
+"name": "Caro-Kann Defense: Hector Gambit",
+"san": "e4 c6 Nc3 d5 Nf3 dxe4 Ng5",
+"n": 31
+},
+{
+"name": "Caro-Kann Defense: Finnish Variation",
+"san": "e4 c6 d4 d5 Nd2 dxe4 Nxe4 h6",
+"n": 31
+},
+{
+"name": "Caro-Kann Defense: Toikkanen Gambit",
+"san": "e4 c6 c4 d5 e5",
+"n": 28
+},
+{
+"name": "Caro-Kann Defense: Endgame Variation",
+"san": "e4 c6 Nf3 d5 d3 dxe4 dxe4 Qxd1+ Kxd1",
+"n": 28
+},
+{
+"name": "Caro-Kann Defense: Martian Gambit",
+"san": "e4 c6 d4 d5 Nd2 dxe4 Nxe4 Bf5 Ng5 Bg6 N1f3 h6 Ne6",
+"n": 28
+},
+{
+"name": "Caro-Kann Defense: De Bruycker Defense",
+"san": "e4 c6 d4 Na6",
+"n": 25
+},
+{
+"name": "Scotch Game: Braune Variation",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Qh4 Be3",
+"n": 20
+},
+{
+"name": "Scotch Game: Meitner Variation",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5 Be3 Qf6 c3 Nge7 Nc2",
+"n": 20
+},
+{
+"name": "Scotch Game: Tartakower Variation",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nxc6 bxc6 Nd2",
+"n": 17
+},
+{
+"name": "Caro-Kann Defense: Spike Variation",
+"san": "e4 c6 g4",
+"n": 12
+},
+{
+"name": "Scotch Game: Romanishin Variation",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5 Nb3 Bb4+",
+"n": 12
+},
+{
+"name": "Caro-Kann Defense: Labahn Attack",
+"san": "e4 c6 b4",
+"n": 9
+},
+{
+"name": "Caro-Kann Defense: Advance",
+"san": "e4 c6 d4 d5 e5 Bf5 c3 e6 Be2",
+"n": 9
+},
+{
+"name": "Scotch Game: Napoleon Gambit",
+"san": "e4 e5 Nf3 Nc6 d4 Nxd4 Nxd4 exd4 Bc4",
+"n": 9
+},
+{
+"name": "Scotch Game: Cochrane-Shumov Defense",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Bc4 Bc5 Ng5 Nh6 Nxf7 Nxf7 Bxf7+ Kxf7 Qh5+ g6 Qxc5 d5",
+"n": 9
+},
+{
+"name": "Caro-Kann Defense: Massachusetts Defense",
+"san": "e4 c6 d4 f5",
+"n": 7
+},
+{
+"name": "Caro-Kann Defense: Edinburgh Variation",
+"san": "e4 c6 d4 d5 Nd2 Qb6",
+"n": 6
+},
+{
+"name": "Scotch Game: Fraser Variation",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Qh4 Nf3",
+"n": 5
+},
+{
+"name": "Scotch Game: Cochrane Variation",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Bc4 Bb4+ c3 dxc3 bxc3 Ba5 e5",
+"n": 5
+},
+{
+"name": "Caro-Kann Defense: Scorpion-Horus Gambit",
+"san": "e4 c6 Nc3 d5 d3 dxe4 Bg5",
+"n": 3
+},
+{
+"name": "Scotch Game: Paulsen Variation",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Qh4 Nf5",
+"n": 3
+},
+{
+"name": "Caro-Kann Defense: Panov-Botvinnik",
+"san": "e4 c6 d4 d5 exd5 cxd5 c4 Nf6 Nc3 Nc6 Bg5 dxc4 d5 Na5",
+"n": 3
+},
+{
+"name": "Caro-Kann Defense: Mieses Attack",
+"san": "e4 c6 d4 d5 Bd3 Nf6 e5 Nfd7 e6",
+"n": 1
+},
+{
+"name": "Scotch Game: Hanneken Variation",
+"san": "e4 e5 Nf3 Nc6 d4 exd4 Bc4 Bb4+ c3 dxc3 O-O cxb2 Bxb2 Nf6 Ng5 O-O e5 Nxe5",
+"n": 1
+}
+]

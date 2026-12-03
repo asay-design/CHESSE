@@ -140,9 +140,10 @@ export function parseInfo(line) {
 // Stockfish nativo a través de serve.py
 
 export class NativeEngine {
-  constructor(meta) {
+  constructor(meta, slot = 0) {
     this.kind = 'native';
-    this.label = `${meta.name} (nativo, ${meta.threads} hilos)`;
+    this.slot = slot; // serve.py tiene un motor principal (0) y otro de apoyo (1)
+    this.label = `${meta.name} (nativo, ${slot ? 'apoyo' : meta.threads + ' hilos'})`;
     this.queue = Promise.resolve();
     this.current = null;
   }
@@ -152,7 +153,7 @@ export class NativeEngine {
   cancel(tok) {
     if (!tok) return;
     tok.cancelled = true;
-    if (this.current === tok) fetch('/api/stop', { method: 'POST' }).catch(() => {});
+    if (this.current === tok) fetch('/api/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slot: this.slot }) }).catch(() => {});
   }
 
   newGame() { return Promise.resolve(); }
@@ -186,7 +187,7 @@ export class NativeEngine {
     const r = await fetch('/api/analyse', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fen, depth: opts.depth, movetime: opts.movetime, multipv: opts.multipv || 1 }),
+      body: JSON.stringify({ fen, depth: opts.depth, movetime: opts.movetime, multipv: opts.multipv || 1, slot: this.slot }),
     });
     if (!r.ok) throw new Error('Motor nativo: ' + r.status);
     return r.json();
@@ -216,8 +217,32 @@ export function analysisEngine() {
   return shared;
 }
 
+let helper = null;
+/**
+ * Segundo motor para trabajar en paralelo con el de análisis (el profesor de la
+ * partida analiza la posición de antes y la de después a la vez). Nativo si
+ * serve.py tiene motor de apoyo; si no, un Stockfish del navegador con pocos hilos.
+ * En equipos con pocos núcleos devuelve el mismo motor de análisis.
+ */
+export function helperEngine() {
+  if (!helper) {
+    helper = (async () => {
+      const meta = await nativeInfo();
+      if (meta) return meta.engines >= 2 ? new NativeEngine(meta, 1) : analysisEngine();
+      if (cores() < 4) return analysisEngine();
+      const t = Math.max(1, Math.min(4, Math.floor((cores() - 1) / 3)));
+      return new Engine({ threads: t, hash: 64 });
+    })();
+  }
+  return helper;
+}
+
 /** Olvida el motor de análisis (al cambiar el ajuste). */
 export async function resetAnalysisEngine() {
-  if (shared) (await shared).terminate();
+  const s = shared ? await shared : null;
+  const hh = helper ? await helper : null;
+  if (s) s.terminate();
+  if (hh && hh !== s) hh.terminate();
   shared = null;
+  helper = null;
 }

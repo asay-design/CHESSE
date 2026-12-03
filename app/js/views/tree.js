@@ -9,7 +9,7 @@ import { rich } from '../learn/player.js';
 import { REPERTOIRE, findLine } from '../learn/content/aperturas.js';
 import { getGame } from '../store.js';
 import { matchGame } from '../book.js';
-import { buildTree, renderTree, markPath, topNode, nodeLabel, pliesText, mastery, lineState, MASTERY_LABEL, repDays } from '../optree.js';
+import { buildTree, renderTree, markPath, topNode, nodeLabel, pliesText, mastery, lineState, MASTERY_LABEL, repDays, loadPopularity } from '../optree.js';
 import { getState, lineHref, playFromFen } from './openings.js';
 
 const LAYOUT_KEY = 'chesse:treeLayout';
@@ -35,7 +35,7 @@ export async function viewTree(root, repId, params) {
   if (!rep) { location.hash = '#/openings'; return; }
   const chapter = rep.chapters.some((c) => c.id === params.get('ch')) ? params.get('ch') : null;
   const st = await getState();
-  const tree = buildTree(rep.id, { chapter });
+  const tree = buildTree(rep.id, { chapter, pop: await loadPopularity() });
   let start = topNode(tree);
   if (path) {
     const r = markPath(tree, path, sans);
@@ -104,7 +104,7 @@ export async function viewTree(root, repId, params) {
             const cm = mastery(c, st);
             return h('button', { class: 'tkid m-' + cm.cls, onclick: () => choose(c), title: MASTERY_LABEL[cm.cls] },
               h('span', { class: 'dot' }), pliesText(c.plies.slice(0, 2)),
-              h('span', { class: 'muted small' }, ` ${c.lines.length} ${c.lines.length === 1 ? 'línea' : 'líneas'}${c.alt ? ' · alternativa' : ''}`));
+              h('span', { class: 'muted small' }, ` ${c.lines.length} ${c.lines.length === 1 ? 'línea' : 'líneas'}${c.alt ? ' · alternativa' : ''}${c.share != null ? ` · ${Math.round(c.share * 100)} % en Lichess` : ''}`));
           })))
         : '',
       h('details', { class: 'tree-lines', open: n.lines.length <= 4 },

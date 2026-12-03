@@ -4,6 +4,17 @@
 import { Chess, PIECE_NAMES, PIECE_ARTICLE, VALUES, tryMove, uciLineToSan, materialSwing, materialWord, forkTargets, attackedBy, formatEval } from './util.js';
 import { san as fmtSan, line as fmtLine } from './notation.js';
 import { themeName } from './themes.js';
+import { narrate, narrateAgainst, motifName } from './combo.js';
+
+// motivo principal de una combinación → etiqueta del profesor (para el resumen y la lección)
+const AGAINST = { fork: 'forkAgainst', pin: 'pinAgainst', skewer: 'pinAgainst', discoveredAttack: 'discAgainst', discoveredCheck: 'discAgainst', doubleCheck: 'discAgainst',
+  deflection: 'deflAgainst', attraction: 'deflAgainst', capturingDefender: 'defenderAgainst', intermezzo: 'intermezzoAgainst', trappedPiece: 'trappedAgainst' };
+const MISSED = { fork: 'missedFork', pin: 'missedPin', skewer: 'missedPin', discoveredAttack: 'missedDisc', discoveredCheck: 'missedDisc', doubleCheck: 'missedDisc',
+  deflection: 'missedDefl', attraction: 'missedDefl', capturingDefender: 'missedDefender', intermezzo: 'missedIntermezzo', sacrifice: 'missedCombo', quietMove: 'missedCombo', trappedPiece: 'missedWin' };
+const TACTICAL = new Set(Object.keys(MISSED).concat(['backRankMate', 'smotheredMate', 'hangingPiece', 'xRayAttack']));
+
+/** Línea con números («14…Cd3 15.Dd2 Cxb2») de los pasos de una narración. */
+const stepLine = (N, max = 6) => N.steps.slice(0, max).map((s, i) => (i === 0 || s.label.includes('.') && !s.label.includes('…') ? s.label : s.label.replace(/^\d+…/, ''))).join(' ');
 
 const BAD = new Set(['imprecision', 'error', 'grave']);
 
@@ -40,11 +51,15 @@ export function explainMove(ctx) {
   const evB = ctx.evBefore, evA = ctx.evAfter;
   if (evB?.mate > 0 && !(evA?.mate > 0)) {
     tags.push('missedMate');
-    parts.push(`Había mate en ${evB.mate}: ${fmtLine(ctx.fenBefore, bestSans.slice(0, evB.mate * 2 - 1))}.`);
+    const N = narrate(ctx.fenBefore, ctx.bestLine || [], { maxPlies: evB.mate * 2 - 1 });
+    const name = N?.main && N.main !== 'mate' ? ` (${motifName(N.main).toLowerCase()})` : '';
+    parts.push(`Había mate en ${evB.mate}${name}: ${fmtLine(ctx.fenBefore, bestSans.slice(0, evB.mate * 2 - 1))}.`);
   } else if (evA?.mate < 0 && !(evB?.mate < 0)) {
     tags.push('allowedMate');
     const ref = uciLineToSan(ctx.fenAfter, ctx.refLine || [], Math.abs(evA.mate) * 2 - 1);
-    parts.push(`Esta jugada permite mate en ${Math.abs(evA.mate)}: ${fmtLine(ctx.fenAfter, ref)}.`);
+    const N = narrateAgainst(ctx.fenAfter, ctx.refLine || [], { maxPlies: Math.abs(evA.mate) * 2 - 1 });
+    const name = N?.main && N.main !== 'mate' ? ` (${motifName(N.main).toLowerCase()})` : '';
+    parts.push(`Esta jugada permite mate en ${Math.abs(evA.mate)}${name}: ${fmtLine(ctx.fenAfter, ref)}.`);
     if (bestSan) parts.push(`Había que jugar ${fmtSan(bestSan)}.`);
   } else if (evA?.mate > 0 && ctx.cls !== 'grave') {
     parts.push(ctx.cls === 'brillante' ? `¡Brillante! Un sacrificio que fuerza mate en ${evA.mate}.` : `¡Fuerza mate en ${evA.mate}!`);
@@ -55,14 +70,27 @@ export function explainMove(ctx) {
     const swingBest = materialSwing(ctx.fenBefore, ctx.bestLine || [], ctx.mover, 9);
     if (prevBad) { tags.push('missedPunish'); parts.push('El rival acababa de fallar y no se aprovechó.'); }
 
+    let told = false;
     if (swingPlayed <= -1 && swingBest > swingPlayed) {
+      // se pierde material: la refutación entera, con sus motivos
+      const N = narrateAgainst(ctx.fenAfter, ctx.refLine || [], { maxPlies: 9 });
+      if (N?.main && TACTICAL.has(N.main) && N.main !== 'hangingPiece' && N.main !== 'quietMove') {
+        told = true;
+        tags.push(AGAINST[N.main] || 'hanging');
+        parts.push(`El rival lo castiga: ${N.summary}${N.steps.length > 2 ? ` La línea: ${stepLine(N)}.` : ''}`);
+        if (bestSan) parts.push(`Era mejor ${fmtSan(bestSan)}.`);
+      }
+    }
+    if (told) {
+      // ya explicado
+    } else if (swingPlayed <= -1 && swingBest > swingPlayed) {
       // se pierde material: ¿cómo?
       const replyUci = ctx.refLine?.[0];
       const c = new Chess(ctx.fenAfter);
       const victimSq = replyUci ? replyUci.slice(2, 4) : null;
       const victim = victimSq ? c.get(victimSq) : null;
       const reply = replyUci ? tryMove(c, replyUci) : null;
-      const fork = reply ? forkTargets(c.fen(), reply.to) : [];
+      const fork = reply ? forkTargets(c.fen(), reply.to).filter((t) => t.type !== 'p') : [];
       if (reply && fork.length >= 2) {
         tags.push('forkAgainst');
         parts.push(`La respuesta ${fmtSan(reply.san)} es un ataque doble sobre ${listTargets(fork)}: se pierde ${materialWord(swingPlayed - Math.min(0, swingBest))}.`);
@@ -78,11 +106,20 @@ export function explainMove(ctx) {
         parts.push(`Tras ${fmtLine(ctx.fenAfter, ref)} se pierde ${materialWord(swingPlayed - Math.min(0, swingBest))}.`);
       }
       if (bestSan) parts.push(`Era mejor ${fmtSan(bestSan)}.`);
+    } else if (swingBest >= swingPlayed + 1 && bestSan && (() => {
+      // se dejó escapar una combinación: la explicamos entera
+      const N = narrate(ctx.fenBefore, ctx.bestLine || [], { maxPlies: 9 });
+      if (!N?.main || !TACTICAL.has(N.main) || N.main === 'hangingPiece') return false;
+      tags.push(MISSED[N.main] || 'missedWin');
+      parts.push(`Se te escapó una combinación: ${N.summary}${N.steps.length > 2 ? ` La combinación: ${stepLine(N)}.` : ''}`);
+      return true;
+    })()) {
+      // ya explicado
     } else if (swingBest >= swingPlayed + 1 && bestSan) {
       // se dejó escapar material
       const c = new Chess(ctx.fenBefore);
       const m = tryMove(c, best);
-      const fork = m ? forkTargets(c.fen(), m.to) : [];
+      const fork = m ? forkTargets(c.fen(), m.to).filter((t) => t.type !== 'p') : [];
       if (fork.length >= 2) {
         tags.push('missedFork');
         parts.push(`${fmtSan(bestSan)} era un ataque doble sobre ${listTargets(fork)} que ganaba ${materialWord(swingBest - swingPlayed)}.`);
@@ -146,6 +183,18 @@ const TIP_INFO = {
   kingMoved: { theme: 'opening', text: () => 'Enroca pronto y evita mover el rey en la apertura.' },
   samePiece: { theme: 'opening', text: () => 'En la apertura, desarrolla una pieza distinta en cada jugada.' },
   fPawn: { theme: 'attackingF2F7', text: () => 'Cuidado con mover el peón f: abre camino hacia tu rey.' },
+  pinAgainst: { theme: 'pin', text: (n) => `Te ganaron material con clavadas o enfiladas ${n} ${n === 1 ? 'vez' : 'veces'}. Cuidado con dejar piezas en la misma línea que tu rey o tu dama.` },
+  discAgainst: { theme: 'discoveredAttack', text: (n) => `Sufriste ${n} ${n === 1 ? 'ataque' : 'ataques'} a la descubierta. Mira qué pieza rival está detrás de otra que puede moverse.` },
+  deflAgainst: { theme: 'deflection', text: (n) => `${n === 1 ? 'Una vez' : n + ' veces'} te desviaron o atrajeron una pieza clave. Antes de capturar o salir del jaque, piensa qué dejas de defender.` },
+  defenderAgainst: { theme: 'capturingDefender', text: (n) => `Te eliminaron un defensor ${n} ${n === 1 ? 'vez' : 'veces'}. Si una pieza sostiene a otra, no la dejes sola.` },
+  intermezzoAgainst: { theme: 'intermezzo', text: (n) => `Te sorprendieron con ${n} ${n === 1 ? 'jugada intermedia' : 'jugadas intermedias'}. En los cambios, busca jaques y amenazas antes de recapturar.` },
+  trappedAgainst: { theme: 'trappedPiece', text: (n) => `Te atraparon ${n} ${n === 1 ? 'pieza' : 'piezas'}. Antes de llevar una pieza lejos, comprueba que tiene casillas de retirada.` },
+  missedPin: { theme: 'pin', text: (n) => `No viste ${n} ${n === 1 ? 'clavada o enfilada' : 'clavadas o enfiladas'} que ganaban material.` },
+  missedDisc: { theme: 'discoveredAttack', text: (n) => `Se te escaparon ${n} ${n === 1 ? 'descubierta' : 'descubiertas'}. Busca piezas tuyas que tapan a una torre, un alfil o la dama.` },
+  missedDefl: { theme: 'deflection', text: (n) => `Se te escaparon ${n} ${n === 1 ? 'desviación' : 'desviaciones'}. Pregúntate qué defiende cada pieza rival y cómo obligarla a irse.` },
+  missedDefender: { theme: 'capturingDefender', text: (n) => `${n === 1 ? 'Una vez' : n + ' veces'} podías eliminar al defensor y ganar lo que defendía.` },
+  missedIntermezzo: { theme: 'intermezzo', text: (n) => `Tuviste ${n} ${n === 1 ? 'jugada intermedia' : 'jugadas intermedias'} sin jugar.` },
+  missedCombo: { theme: 'sacrifice', text: (n) => `Se te escaparon ${n} ${n === 1 ? 'combinación' : 'combinaciones'} con sacrificio o jugada tranquila. Calcula también las jugadas que parecen perder material.` },
   positional: { theme: 'quietMove', text: (n) => `${n} ${n === 1 ? 'jugada' : 'jugadas'} sin táctica pero imprecisas: piensa en mejorar tu peor pieza y en los planes del medio juego.` },
 };
 
@@ -234,4 +283,7 @@ export const TAG_LESSON = {
   missedMate: 'mate-en-2', allowedMate: 'pasillo',
   earlyQueen: 'principios', kingMoved: 'principios', samePiece: 'principios', fPawn: 'principios',
   positional: 'actividad',
+  pinAgainst: 'clavada', missedPin: 'clavada', discAgainst: 'descubierta', missedDisc: 'descubierta',
+  deflAgainst: 'desviacion', missedDefl: 'desviacion', defenderAgainst: 'defensor', missedDefender: 'defensor',
+  intermezzoAgainst: 'intermedia', missedIntermezzo: 'intermedia', trappedAgainst: 'colgadas', missedCombo: 'combinaciones',
 };

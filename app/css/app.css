@@ -546,3 +546,8 @@ details.chapter .actions { margin: 6px 0; }
   .tree-scroll { max-height: 58vh; }
   .tree-detail { position: static; }
 }
+.optree .tn .pct { font-weight: 400; font-size: 11.5px; opacity: .75; }
+.probe { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.probe-asks { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.chip-btn { padding: 4px 10px; border-radius: 14px; font-size: .86em; }
+.probe-out p { margin: 6px 0; }

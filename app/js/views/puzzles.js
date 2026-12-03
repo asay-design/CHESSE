@@ -11,6 +11,8 @@ import { line as fmtLine, san as fmtSan } from '../notation.js';
 import { icon } from '../icons.js';
 import { Explorer } from '../explore.js';
 import { whyMove } from '../teacher.js';
+import { narrate } from '../combo.js';
+import { CALC_MODES } from './calc.js';
 
 /** Nombre y capítulos de un capítulo del repertorio o de un repertorio entero. */
 export function openingScope(id) {
@@ -61,6 +63,7 @@ export async function viewPuzzlesHome(root) {
       h('a', { class: 'mode', href: '#/puzzles/play?mode=review' }, h('strong', {}, icon('repeat'), `Repaso`, due.length ? h('b', { class: 'pill' }, due.length) : ''), h('span', {}, 'Los que fallaste y los errores de tus partidas, con repetición espaciada.')),
       h('a', { class: 'mode', href: '#/puzzles/play?mode=rush' }, h('strong', {}, icon('zap'), 'Contrarreloj'), h('span', {}, `3 minutos, 3 fallos. Récord: ${s.rushBest || 0}`)),
       h('a', { class: 'mode', href: '#/learn/visual' }, h('strong', {}, icon('eye'), 'Visualización'), h('span', {}, 'Lee unas jugadas sin moverlas y encuentra la siguiente. Entrena el cálculo.')),
+      ...Object.entries(CALC_MODES).map(([k, m]) => h('a', { class: 'mode', href: `#/puzzles/calc/${k}` }, h('strong', {}, icon(m.icon), m.title), h('span', {}, m.desc))),
       ...Object.values(REPERTOIRE).map((rep) => h('a', { class: 'mode', href: `#/puzzles/play?mode=opening&op=${rep.id}` }, h('strong', {}, icon('book'), rep.name), h('span', {}, `Tácticas de partidas reales de tu ${rep.name}, con ${rep.color === 'w' ? 'blancas' : 'negras'}.`))),
     ),
     h('div', { class: 'card' }, h('label', {}, 'Dificultad: '), diffSel),
@@ -297,37 +300,25 @@ export async function viewPuzzlePlay(root, params) {
   function solutionWhy() {
     const c = new Chess(P.fen);
     const me = P.startUser ? c.turn() : (c.turn() === 'w' ? 'b' : 'w');
-    const mat = (ch) => ch.board().flat().reduce((t, p) => t + (p ? (p.color === me ? 1 : -1) * VALUES[p.type] : 0), 0);
-    let start = null;
+    // el narrador recorre toda la solución y pone nombre a cada jugada
+    const N = narrate(P.fen, P.moves, { pov: me, maxPlies: 24, full: true });
+    if (!N) return '';
     const items = [];
-    P.moves.forEach((u, i) => {
-      const before = c.fen();
-      const m = tryMove(c, u);
-      if (!m) return;
-      const mine = P.startUser ? i % 2 === 0 : i % 2 === 1;
-      if (!mine) return;
-      if (start == null) start = mat(new Chess(before));
-      const bits = [];
-      if (c.isCheckmate()) bits.push('da jaque mate');
-      else {
-        if (m.captured) bits.push(`captura ${PIECE_ARTICLE[m.captured]} ${PIECE_NAMES[m.captured]}`);
-        const w = whyMove(before, [u]);
-        if (w && !(m.captured && w.startsWith('captura'))) bits.push(w);
-        else if (c.inCheck() && !bits.length) bits.push('da jaque');
-      }
-      const reply = P.moves[i + 1] ? uciLineToSan(c.fen(), [P.moves[i + 1]], 1)[0] : null;
-      items.push(h('li', {}, h('strong', {}, fmtSan(m.san)), bits.length ? ' ' + bits.join(' y ') : '', reply ? ` → el rival responde ${fmtSan(reply)}` : ''));
+    N.steps.forEach((s, i) => {
+      if (!s.mine) return;
+      const reply = N.steps[i + 1];
+      items.push(h('li', { html: rich(`**${s.label}** ${s.text}${reply ? ` → el rival responde ${reply.label}${reply.text ? ' (' + reply.text + ')' : ''}` : ''}`) }));
     });
     if (!items.length) return '';
-    // resultado de toda la combinación
-    const gain = start == null ? 0 : mat(c) - start;
-    const result = c.isCheckmate() ? 'Resultado: **jaque mate**.' : gain > 0 ? `Resultado: ganas ${materialWord(gain)}.` : '';
-    const th = P.themes.find((t) => THEMES[t] && !/^(middlegame|endgame|opening|advantage|crushing|equality)$/.test(t));
+    const result = N.mate ? 'Resultado: **jaque mate**.' : N.gain > 0 ? `Resultado: ganas ${materialWord(N.gain)}.` : '';
+    const th = P.themes.find((t) => THEMES[t] && !/^(middlegame|endgame|opening|advantage|crushing|equality|short|long|veryLong|oneMove|master|masterVsMaster|superGM|mate|mateIn\d)$/.test(t));
     return h('div', { class: 'why-box' },
       h('div', { class: 'small' }, h('strong', {}, '¿Por qué esta solución?')),
-      th ? h('p', { class: 'small', html: rich(`**${themeName(th)}:** ${themeDesc(th)}`) }) : '',
+      N.summary ? h('p', { class: 'small', html: rich(N.summary) }) : '',
       h('ol', { class: 'small' }, ...items),
       result ? h('p', { class: 'small', html: rich(result) }) : '',
+      N.motifs.length > 1 ? h('p', { class: 'small muted' }, 'Motivos: ' + N.motifs.join(', ') + '.') : '',
+      th && !N.main ? h('p', { class: 'small', html: rich(`**${themeName(th)}:** ${themeDesc(th)}`) }) : '',
       mode !== 'rush' ? h('p', { class: 'muted small' }, 'Para ver por qué otra jugada no funciona, vuelve a la posición del puzzle (⏮ o ←) y juégala: el motor responde y el profesor te lo explica.') : '');
   }
 

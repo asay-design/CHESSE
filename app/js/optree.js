@@ -6,12 +6,26 @@
 // Cada nodo se colorea según cuánto dominas las líneas que pasan por él.
 import { REPERTOIRE } from './learn/content/aperturas.js';
 import { san as fmtSan } from './notation.js';
+import { Chess } from './util.js';
+
+// ---------------------------------------------------------------- popularidad (Lichess)
+let POP = null;
+/** Variantes con su recuento en Lichess: [{ name, n, path: [uci…] }] (data/popularidad.json). */
+export function loadPopularity() {
+  POP ||= fetch('data/popularidad.json').then((r) => (r.ok ? r.json() : [])).then((list) => list.map((v) => {
+    const c = new Chess();
+    const path = [];
+    for (const s of v.san.split(' ')) { const m = c.move(s); path.push(m.from + m.to + (m.promotion || '')); }
+    return { name: v.name, n: v.n, path };
+  })).catch(() => []);
+  return POP;
+}
 
 const NS = 'http://www.w3.org/2000/svg';
 const DAY = 86400000;
 
 /** Árbol comprimido de un repertorio (o de un capítulo). Devuelve la raíz (sin jugadas). */
-export function buildTree(repId, { chapter = null } = {}) {
+export function buildTree(repId, { chapter = null, pop = null } = {}) {
   const rep = REPERTOIRE[repId];
   const lines = rep.lines.filter((l) => !chapter || l.chapter === chapter);
   const root = { plies: [], kids: new Map(), lines: [], ends: [] };
@@ -42,7 +56,25 @@ export function buildTree(repId, { chapter = null } = {}) {
     decorate(n);
     return n;
   };
-  return fin(root, null, -1);
+  const tree = fin(root, null, -1);
+  if (pop?.length) addPopularity(tree, pop);
+  return tree;
+}
+
+/** Cuánto se juega cada rama del rival: suma de las variantes de Lichess que pasan por su primera jugada. */
+function addPopularity(root, pop) {
+  walk(root, (n) => {
+    if (!n.plies.length) return;
+    const first = n.lines[0].plies.slice(0, n.plies[0].ply + 1).map((p) => p.uci);
+    n.pop = pop.filter((v) => v.path.length >= first.length && first.every((u, i) => v.path[i] === u)).reduce((a, v) => a + v.n, 0);
+  });
+  walk(root, (n) => {
+    const kids = n.children;
+    const tot = kids.reduce((a, c) => a + (c.pop || 0), 0);
+    if (kids.length < 2 || !tot || !kids[0].byRival) return;
+    for (const c of kids) c.share = (c.pop || 0) / tot;
+    kids.sort((a, b) => (b.pop || 0) - (a.pop || 0)); // lo más jugado arriba
+  });
 }
 
 function decorate(n) {
@@ -197,7 +229,8 @@ export function renderTree(root, opts = {}) {
   const visit = (n) => {
     nodes.push(n);
     n.label_ = nodeLabel(n);
-    n.w = Math.ceil(textW(n.label_, FONT)) + 20;
+    n.pct_ = n.share != null ? ` ${Math.round(n.share * 100)} %` : '';
+    n.w = Math.ceil(textW(n.label_, FONT) + (n.pct_ ? textW(n.pct_, NFONT) + 4 : 0)) + 20;
     n.name_ = names && n.ends.length ? n.ends.map((l) => l.name + (l.alt ? ' (alt.)' : '')).join(' · ') : n.ghost ? (n.by === 'tú' ? 'te saliste aquí' : 'el rival se salió aquí') : '';
     n.nameW = n.name_ ? Math.ceil(textW(n.name_, NFONT)) + 10 : 0;
     n.children.forEach(visit);
@@ -249,14 +282,16 @@ export function renderTree(root, opts = {}) {
       class: `tn m-${m.cls}` + (n.onPath ? ' on' : '') + (n.alt ? ' alt' : '') + (n.ghost ? ' ghost' : '') + (n.byRival ? ' rival' : ' mine'),
       transform: `translate(${n.x} ${n.y})`, tabindex: n.ghost ? null : 0, role: 'treeitem', 'data-key': n.key,
     });
-    const title = n.ghost ? `${n.label_}: ${n.name_}` : `${pliesText(n.plies)} · ${n.lines.length} ${n.lines.length === 1 ? 'línea' : 'líneas'}` + (m.cls ? ' · ' + MASTERY_LABEL[m.cls] : '');
+    const title = n.ghost ? `${n.label_}: ${n.name_}` : `${pliesText(n.plies)} · ${n.lines.length} ${n.lines.length === 1 ? 'línea' : 'líneas'}` + (m.cls ? ' · ' + MASTERY_LABEL[m.cls] : '') + (n.pct_ ? ` · en Lichess se juega el ${n.pct_.trim()} de las veces (entre las respuestas de tu repertorio)` : '');
     g.append(el('title', {}, title));
     g.append(el('rect', { class: 'np', width: n.w, height: H, rx: H / 2 }));
     if (!n.ghost && m.total > 1) { // barra de progreso: parte aprendida
       const f = (m.ok + m.due) / m.total;
       if (f > 0 && f < 1) g.append(el('rect', { class: 'prog', x: H / 2, y: H - 4, width: Math.max(2, (n.w - H) * f), height: 2, rx: 1 }));
     }
-    g.append(el('text', { x: n.w / 2, y: H / 2 + 4.5, 'text-anchor': 'middle' }, n.label_));
+    const tx = el('text', { x: n.w / 2, y: H / 2 + 4.5, 'text-anchor': 'middle' }, n.label_);
+    if (n.pct_) { const ts = el('tspan', { class: 'pct', dx: 4 }, n.pct_.trim()); tx.append(ts); }
+    g.append(tx);
     if (n.name_) g.append(el('text', { class: 'lname', x: n.w + 8, y: H / 2 + 4 }, n.name_));
     gNodes.append(g);
   }
