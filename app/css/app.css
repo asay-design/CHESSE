@@ -485,3 +485,64 @@ details.chapter .actions { margin: 6px 0; }
 .why-box ul, .why-box ol { margin: 4px 0; padding-left: 1.4em; }
 .why-box p { margin: 4px 0; }
 .result-inline .actions { margin-top: 8px; flex-wrap: wrap; }
+
+/* ---------------------------------------------------------------- árbol de aperturas */
+.optree { display: block; font: 600 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.optree .edge { fill: none; stroke: var(--line); stroke-width: 2; }
+.optree .edge.alt { stroke-dasharray: 5 4; }
+.optree .edge.on { stroke: var(--sky); stroke-width: 3; }
+.optree .edge.ghost { stroke: var(--coral); stroke-dasharray: 4 3; stroke-width: 2.5; }
+.optree .tn { cursor: pointer; outline: none; }
+.optree .tn .np { fill: var(--panel2); stroke: var(--line); stroke-width: 1.5; }
+.optree .tn text { fill: var(--text); }
+.optree .tn .lname { fill: var(--muted); font-weight: 400; font-size: 12px; }
+.optree .tn.alt .np { stroke-dasharray: 4 3; }
+.optree .tn.m-part .np { fill: var(--teal-deep); stroke: var(--teal-soft); }
+.optree .tn.m-due .np { fill: var(--yellow); stroke: var(--yellow); }
+.optree .tn.m-due > text:not(.lname) { fill: var(--yellow-ink); }
+.optree .tn.m-ok .np { fill: var(--teal); stroke: var(--teal); }
+.optree .tn.m-ok > text:not(.lname) { fill: var(--bg); }
+.optree .tn .prog { fill: var(--sage); }
+.optree .tn.on .np { stroke: var(--sky); stroke-width: 2.5; }
+.optree .tn.ghost { cursor: default; }
+.optree .tn.ghost .np { fill: none; stroke: var(--coral); stroke-dasharray: 4 3; stroke-width: 2; }
+.optree .tn.ghost > text:not(.lname) { fill: var(--coral); }
+.optree .tn.ghost .lname { fill: var(--coral); }
+.optree .tn:hover .np { stroke: var(--yellow); }
+.optree .tn:focus-visible .np { stroke: var(--yellow); stroke-width: 3; }
+.optree .tn.sel .np { stroke: var(--text); stroke-width: 3; }
+.tree-scroll { overflow: auto; max-height: 72vh; padding: 10px; }
+.tree-scroll.inline { max-height: 300px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin: 10px 0 6px; }
+.tree-cap { margin: 4px 0; }
+.tree-open { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; font-weight: 600; }
+.tree-open .i, .tree-open svg { width: 16px; height: 16px; }
+.tree-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+.tree-detail { position: sticky; top: 10px; }
+.board-wrap.mini { width: min(100%, 300px); margin: 0 auto 10px; }
+.tree-comments { max-height: 200px; overflow: auto; }
+.tree-comments p { margin: 4px 0; }
+.tree-comments p.rival { color: var(--muted); }
+.tree-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.tchip { padding: 4px 11px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: .88em; }
+.tchip.on { background: var(--yellow); border-color: var(--yellow); color: var(--yellow-ink); font-weight: 600; }
+.tree-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 2px 10px; align-items: center; }
+.tree-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.tree-page .dot, .tree-kids .dot, .tline .dot { display: inline-block; flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--panel2); border: 1.5px solid var(--line); }
+.m-part .dot { background: var(--teal-deep); border-color: var(--teal-soft); }
+.m-due .dot { background: var(--yellow); border-color: var(--yellow); }
+.m-ok .dot { background: var(--teal); border-color: var(--teal); }
+.tree-legend .dash { display: inline-block; width: 20px; border-top: 2px dashed var(--muted); }
+.tree-legend .dash.on { border-top: 3px solid var(--sky); }
+.tree-next { margin: 8px 0; }
+.tree-kids { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.tree-kids .tkid { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; }
+.tree-lines { margin: 8px 0; }
+.tree-lines summary { cursor: pointer; color: var(--muted); }
+.tline { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.tline .button { padding: 4px 8px; }
+.tree-page .rep-note { margin-bottom: 8px; }
+@media (max-width: 900px) {
+  .tree-layout { grid-template-columns: minmax(0, 1fr); }
+  .tree-scroll { max-height: 58vh; }
+  .tree-detail { position: static; }
+}

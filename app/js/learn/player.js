@@ -1,6 +1,7 @@
 // Reproduce un paso de lección o una pregunta de examen.
 // Tipos de paso:
-//  info   { text, fen?, arrows?, marks?, orientation? }           explicación
+//  info   { text, fen?, arrows?, marks?, orientation?, tree?:{rep, chapter, mastery?} }  explicación
+//         (tree: dibuja el árbol de un capítulo; tocar un nodo pone su posición en el tablero)
 //  stars  { text, fen, stars:[sq], piece? }                         recoge las estrellas
 //  move   { text, fen, moves:[uci...], alts?, hint?, success?, mateOk?, accept?:'engine', last?:{from,to} }
 //         haz la jugada (línea: tú, rival, tú…). accept:'engine' admite cualquier jugada casi tan buena.
@@ -15,6 +16,8 @@ import { analysisEngine } from '../engine.js';
 import { Board } from '../board.js';
 import { icon } from '../icons.js';
 import { Explorer } from '../explore.js';
+import { buildTree, renderTree, pliesText } from '../optree.js';
+import { store } from '../store.js';
 
 /** Texto con **negrita** y saltos de línea (contenido propio de la app). */
 export function rich(text) {
@@ -78,6 +81,27 @@ export class StepPlayer {
 
   destroy() { this.h = {}; this.dead = true; this.ex.destroy(); }
 
+  /** Árbol de un capítulo dentro de un paso: tocar un nodo muestra su posición. */
+  async _tree(step, body) {
+    const { rep, chapter, mastery } = step.tree;
+    const st = mastery ? await store.get('openings:state') : null;
+    const cap = h('div', { class: 'small tree-cap muted' }, 'Toca un nodo del árbol para ver la posición.');
+    const view = renderTree(buildTree(rep, { chapter }), {
+      st, layout: 'tall',
+      onSelect: (n) => {
+        const last = n.plies.at(-1);
+        const html = rich(n.plies.slice(-2).map((p) => `**${pliesText([p])}** · ${p.comment}`).join('\n'));
+        this.ex.toLive();
+        this.board.setPosition(n.fenAfter, { lastMove: last ? { from: last.from, to: last.to } : null });
+        this.ex.push(n.fenAfter, last ? { from: last.from, to: last.to } : null, html);
+        cap.className = 'small tree-cap';
+        cap.innerHTML = html;
+      },
+    });
+    body.append(h('div', { class: 'tree-scroll inline' }, view.svg), cap,
+      h('a', { class: 'small tree-open', href: `#/openings/tree/${rep}?ch=${chapter}` }, icon('tree'), ' Abrir el árbol completo'));
+  }
+
   _show(fen, step) {
     this.boardCol.hidden = !fen;
     if (!fen) return;
@@ -122,6 +146,7 @@ export class StepPlayer {
         case 'info':
         default: {
           if (!graded) this.ex.setFree(true);
+          if (step.tree) this._tree(step, body);
           actions.append(h('button', { class: 'primary', onclick: () => resolve({ points: 1, correct: true }) }, 'Siguiente', icon('next')));
           break;
         }

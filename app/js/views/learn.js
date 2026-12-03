@@ -73,7 +73,9 @@ export async function viewLearn(root) {
         h('div', { class: 'grow' }, h('div', { class: 'muted small' }, `Unidad ${ui + 1}`), h('h3', {}, u.title), h('div', { class: 'muted small' }, u.desc)),
         us.passed ? h('span', { class: 'hl' }, icon('trophy')) : h('span', { class: 'muted small' }, `${Math.round(us.progress * 100)}%`)),
       h('div', { class: 'meter' }, h('span', { style: { width: Math.round(us.progress * 100) + '%' } })),
-      u.trainer && us.open ? h('div', { class: 'actions' }, h('a', { class: 'button', href: '#/openings' }, icon('book'), 'Entrenador de repertorio')) : '',
+      u.trainer && us.open ? h('div', { class: 'actions' },
+        h('a', { class: 'button', href: '#/openings' }, icon('book'), 'Entrenador de repertorio'),
+        u.rep ? h('a', { class: 'button', href: `#/openings/tree/${u.rep}`, title: 'Todas las líneas del curso como un árbol de ramas' }, icon('tree'), 'Árbol de la apertura') : '') : '',
       h('div', { class: 'lnodes' }, ...nodes));
     return u.band ? [h('h3', { class: 'band' }, u.band), card] : [card];
   });

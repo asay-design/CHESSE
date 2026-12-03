@@ -51,6 +51,7 @@ export async function viewAnalysis(root, id) {
       h('div', { class: 'tip-links' },
         dv ? goBtn(dv.ply + 1) : '',
         h('a', { href: `#/openings/review/${line.id}` }, icon('repeat'), 'Repasar la línea'),
+        game.id ? h('a', { href: `#/openings/tree/${REP.rep.id}?game=${game.id}`, title: 'Tu partida dibujada sobre el árbol del repertorio' }, icon('tree'), 'Ver en el árbol') : '',
         lessonBtn('curso-' + line.chapter)));
   }
   function insightCards() {

@@ -17,7 +17,7 @@ const KEY = 'openings:state';
 const DAY = 86400000;
 const BOXES = [1, 3, 7, 14, 30, 60];
 
-async function getState() { return (await store.get(KEY)) || { lines: {} }; }
+export async function getState() { return (await store.get(KEY)) || { lines: {} }; }
 async function saveState(s) { await store.set(KEY, s); }
 
 export async function dueLines() {
@@ -98,6 +98,7 @@ export async function viewOpenings(root) {
       h('div', { class: 'actions' },
         next ? h('a', { class: 'button primary', href: `#/openings/learn/${next.id}` }, icon('plus'), 'Aprender: ' + next.name) : h('span', { class: 'hl' }, icon('trophy'), ' Todas las líneas aprendidas'),
         due.length ? h('a', { class: 'button', href: `#/openings/review/${rep.id}` }, icon('repeat'), 'Repasar', h('b', { class: 'pill' }, due.length)) : '',
+        h('a', { class: 'button', href: `#/openings/tree/${rep.id}`, title: 'Todas las líneas como un árbol de ramas' }, icon('tree'), 'Árbol'),
         h('button', { title: 'Partida completa: el bot juega las líneas de este repertorio', onclick: () => playRep(rep.id) }, icon('pawn'), 'Jugar contra el bot')),
       h('details', { class: 'rep-stats-wrap' }, h('summary', {}, icon('chart'), ' Tus partidas con este repertorio', stats[rep.id]?.games ? h('b', { class: 'pill' }, stats[rep.id].games) : ''), statsBlock(rep, stats[rep.id])),
       ...rep.chapters.map((ch) => {
@@ -109,6 +110,7 @@ export async function viewOpenings(root) {
             h('span', { class: 'muted small' }, `${done}/${ls.length}`)),
           h('div', { class: 'actions' },
             h('a', { class: 'button', href: `#/learn/lesson/curso-${ch.id}` }, icon('cap'), 'Lección del curso'),
+            h('a', { class: 'button', href: `#/openings/tree/${rep.id}?ch=${ch.id}`, title: 'Las ramas de este capítulo' }, icon('tree'), 'Árbol'),
             h('a', { class: 'button', href: `#/puzzles/play?mode=opening&op=${ch.id}`, title: 'Tácticas de partidas reales de este capítulo' }, icon('puzzle'), 'Puzzles')),
           h('div', { class: 'lnodes' }, ...ls.map((l) => {
             const s = lineStatus(st, l.id);
@@ -160,16 +162,20 @@ function nextLine(lineId, st, preferNew) {
   }
   return rep.lines[i + 1] || null;
 }
-const lineHref = (l, st) => `#/openings/${st.lines[l.id]?.learned ? 'review' : 'learn'}/${l.id}`;
+export const lineHref = (l, st) => `#/openings/${st.lines[l.id]?.learned ? 'review' : 'learn'}/${l.id}`;
 
 /** Empieza una partida contra el bot desde el final de una línea. */
 export async function playFrom(lineId) {
   const { rep, line } = findLine(lineId);
-  const startFen = line.plies.at(-1).fenAfter;
+  return playFromFen(line.plies.at(-1).fenAfter, rep.color, line.name);
+}
+
+/** Partida contra el bot desde una posición cualquiera (p. ej. un nodo del árbol). */
+export async function playFromFen(startFen, userColor, opening) {
   const level = settings.get('botLevel');
   const g = {
-    id: uid(), level, botId: null, userColor: rep.color, time: 'inf', moves: [], startedAt: Date.now(), undos: 0, hints: 0, coachSaves: 0,
-    coach: settings.get('coach') === 'on', tc: null, clocks: null, inc: 0, startFen, opening: line.name,
+    id: uid(), level, botId: null, userColor, time: 'inf', moves: [], startedAt: Date.now(), undos: 0, hints: 0, coachSaves: 0,
+    coach: settings.get('coach') === 'on', tc: null, clocks: null, inc: 0, startFen, opening,
   };
   await store.set('current', g);
   location.hash = '#/play';
@@ -220,6 +226,7 @@ export async function viewTrain(root, mode, id) {
         h('a', { class: 'button', href: `#/puzzles/play?mode=opening&op=${lastLine.chapter}`, title: 'Tácticas de partidas reales de este capítulo' }, icon('puzzle'), 'Puzzles de esta apertura')),
       h('div', { class: 'actions' },
         h('button', { onclick: () => viewTrain(root, 'review', last) }, icon('repeat'), 'Otra vez'),
+        h('a', { class: 'button', href: `#/openings/tree/${findLine(last).rep.id}?ch=${lastLine.chapter}&line=${last}`, title: 'Dónde está esta línea entre las demás ramas' }, icon('tree'), 'Ver en el árbol'),
         h('a', { class: 'button', href: '#/openings' }, icon('book'), 'Repertorio'))));
     ui.ex.setFree(true);
   })();

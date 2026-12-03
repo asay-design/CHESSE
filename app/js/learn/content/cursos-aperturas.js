@@ -16,8 +16,12 @@ function lesson(repId, chapterId, { intro, summary, fen, quizzes }) {
     desc: `${ch.desc} ${n} ${n === 1 ? 'línea' : 'líneas'}.`,
     steps: [
       { type: 'info', fen: fen || chapterFen(repId, chapterId), orientation: rep.color, text: intro },
+      { type: 'info', fen: chapterFen(repId, chapterId), orientation: rep.color, tree: { rep: repId, chapter: chapterId },
+        text: `**El mapa del capítulo**\nEstas son las ramas que vas a aprender. Cada rama nueva es una respuesta distinta del ${rep.color === 'w' ? 'rival (negras)' : 'rival (blancas)'}. Toca un nodo para ver su posición en el tablero.` },
       ...chapterSteps(repId, chapterId),
       { type: 'info', text: summary },
+      { type: 'info', fen: chapterFen(repId, chapterId), orientation: rep.color, tree: { rep: repId, chapter: chapterId, mastery: true },
+        text: '**Repaso en el árbol**\nAsí queda el capítulo. El color de cada rama indica cómo la llevas en el entrenador: repasa las que estén sin aprender o pendientes.' },
     ],
     test: [...chapterQuestions(repId, chapterId), ...quizzes],
   };
@@ -25,6 +29,7 @@ function lesson(repId, chapterId, { intro, summary, fen, quizzes }) {
 
 export const CURSO_ESCOCESA = {
   id: 'curso-escocesa',
+  rep: 'escocesa',
   title: 'Curso: la Escocesa',
   desc: 'Todo tu repertorio con blancas, capítulo a capítulo, con cada jugada explicada.',
   icon: 'book',
@@ -87,6 +92,7 @@ export const CURSO_ESCOCESA = {
 
 export const CURSO_CARO = {
   id: 'curso-caro',
+  rep: 'caro',
   title: 'Curso: la Caro-Kann',
   desc: 'Todo tu repertorio con negras, capítulo a capítulo, con cada jugada explicada.',
   icon: 'book',

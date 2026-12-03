@@ -1,6 +1,7 @@
 // Iconos de línea simples (24×24, trazo = currentColor). Sin emojis: se ven
 // igual en todos los sistemas.
 const P = {
+  tree: 'M3.5 12h4.5 M8 12c3 0 3-6 6-6h6.5 M8 12h12.5 M8 12c3 0 3 6 6 6h6.5',
   pawn: 'M12 3.5a2.8 2.8 0 0 1 1.9 4.9c1.3.6 2.1 1.6 2.1 2.6H8c0-1 .8-2 2.1-2.6A2.8 2.8 0 0 1 12 3.5z M9.8 11 9 17.5h6L14.2 11 M6.5 20.5h11 M7.5 17.5h9',
   puzzle: 'M4 9.5h4a2.75 2.75 0 1 1 4.5 0h4v4a2.75 2.75 0 1 1 0 4.5V21H4z',
   list: 'M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01',
