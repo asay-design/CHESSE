@@ -557,3 +557,11 @@ details.chapter .actions { margin: 6px 0; }
 .plan-opt.wrong { border-color: var(--coral); box-shadow: inset 3px 0 0 var(--coral); }
 .plan-opt.other { opacity: .7; }
 .tree-plans { margin: 8px 0; }
+/* rama actual del repertorio */
+.ramas { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: .86em; margin: 0 0 8px; }
+.ramas .i, .ramas svg { width: 16px; height: 16px; color: var(--teal); }
+.ramas .sep { color: var(--muted); }
+.ramas .rama { padding: 1px 8px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); }
+.ramas .rama.cur { background: var(--teal-deep); border-color: var(--teal); font-weight: 600; }
+.trail-box { margin: -2px 0 8px; }
+.rama-new { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: var(--teal-deep); border: 1px solid var(--teal-soft); font-size: .92em; }

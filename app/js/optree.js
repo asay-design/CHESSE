@@ -6,7 +6,30 @@
 // Cada nodo se colorea según cuánto dominas las líneas que pasan por él.
 import { REPERTOIRE } from './learn/content/aperturas.js';
 import { san as fmtSan } from './notation.js';
-import { Chess } from './util.js';
+import { Chess, h } from './util.js';
+import { RAMAS } from './learn/content/ramas.js';
+import { svgIcon } from './icons.js';
+
+// ---------------------------------------------------------------- nombres de las ramas
+/** Ramas por las que pasan las jugadas (UCI) hasta `upto`: [{ ply, name, idea, key }]. */
+export function branchTrail(moves, upto = moves.length) {
+  const out = [];
+  for (let i = 1; i <= Math.min(upto, moves.length); i++) {
+    const key = moves.slice(0, i).join(' ');
+    if (RAMAS[key]) out.push({ ply: i - 1, name: RAMAS[key][0], idea: RAMAS[key][1], key });
+  }
+  return out;
+}
+
+/** «Estás en: Escocesa › El centro abierto › …» (la última rama, resaltada). */
+export function trailEl(repName, trail) {
+  const ic = document.createElement('span');
+  ic.className = 'i';
+  ic.innerHTML = svgIcon('tree');
+  return h('div', { class: 'ramas', title: 'La rama del árbol en la que estás' }, ic,
+    h('span', { class: 'muted' }, repName),
+    ...trail.flatMap((t, i) => [h('span', { class: 'sep' }, '›'), h('span', { class: 'rama' + (i === trail.length - 1 ? ' cur' : ''), title: t.idea }, t.name)]));
+}
 
 // ---------------------------------------------------------------- popularidad (Lichess)
 let POP = null;
@@ -71,7 +94,7 @@ function addPopularity(root, pop) {
   walk(root, (n) => {
     const kids = n.children;
     const tot = kids.reduce((a, c) => a + (c.pop || 0), 0);
-    if (kids.length < 2 || !tot || !kids[0].byRival) return;
+    if (kids.length < 2 || !tot || !kids[0].byRival || kids.some((c) => !c.pop)) return; // sin datos de alguna, no hay porcentaje fiable
     for (const c of kids) c.share = (c.pop || 0) / tot;
     kids.sort((a, b) => (b.pop || 0) - (a.pop || 0)); // lo más jugado arriba
   });
@@ -84,6 +107,8 @@ function decorate(n) {
   n.fenAfter = last?.fenAfter || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   n.byRival = !!n.plies[0] && n.plies[0].color !== n.rep.color; // la rama la elige el rival
   n.alt = n.lines.every((l) => l.alt); // alternativa a tu jugada principal
+  const first = n.plies[0] ? n.lines[0].plies.slice(0, n.plies[0].ply + 1).map((p) => p.uci).join(' ') : '';
+  n.nick = RAMAS[first] || null; // nombre fácil de la rama ([nombre, idea])
 }
 
 /** Recorre el árbol en profundidad. */
@@ -228,9 +253,11 @@ export function renderTree(root, opts = {}) {
   // medidas
   const visit = (n) => {
     nodes.push(n);
-    n.label_ = nodeLabel(n);
-    n.pct_ = n.share != null ? ` ${Math.round(n.share * 100)} %` : '';
-    n.w = Math.ceil(textW(n.label_, FONT) + (n.pct_ ? textW(n.pct_, NFONT) + 4 : 0)) + 20;
+    // con nombre: «El francotirador de c5 · 4…Ac5»; sin nombre, la notación
+    n.label_ = n.nick && !n.ghost ? n.nick[0] : nodeLabel(n);
+    n.pct_ = n.share != null ? `${Math.round(n.share * 100)} %` : '';
+    n.sub_ = [n.nick && !n.ghost ? pliesText(n.plies.slice(0, 1)) : '', n.pct_].filter(Boolean).join(' · ');
+    n.w = Math.ceil(textW(n.label_, FONT) + (n.sub_ ? textW(n.sub_, NFONT) + 6 : 0)) + 20;
     n.name_ = names && n.ends.length ? n.ends.map((l) => l.name + (l.alt ? ' (alt.)' : '')).join(' · ') : n.ghost ? (n.by === 'tú' ? 'te saliste aquí' : 'el rival se salió aquí') : '';
     n.nameW = n.name_ ? Math.ceil(textW(n.name_, NFONT)) + 10 : 0;
     n.children.forEach(visit);
@@ -282,7 +309,7 @@ export function renderTree(root, opts = {}) {
       class: `tn m-${m.cls}` + (n.onPath ? ' on' : '') + (n.alt ? ' alt' : '') + (n.ghost ? ' ghost' : '') + (n.byRival ? ' rival' : ' mine'),
       transform: `translate(${n.x} ${n.y})`, tabindex: n.ghost ? null : 0, role: 'treeitem', 'data-key': n.key,
     });
-    const title = n.ghost ? `${n.label_}: ${n.name_}` : `${pliesText(n.plies)} · ${n.lines.length} ${n.lines.length === 1 ? 'línea' : 'líneas'}` + (m.cls ? ' · ' + MASTERY_LABEL[m.cls] : '') + (n.pct_ ? ` · en Lichess se juega el ${n.pct_.trim()} de las veces (entre las respuestas de tu repertorio)` : '');
+    const title = n.ghost ? `${n.label_}: ${n.name_}` : `${n.nick ? n.nick[0] + ' (' + n.nick[1] + ') · ' : ''}${pliesText(n.plies)} · ${n.lines.length} ${n.lines.length === 1 ? 'línea' : 'líneas'}` + (m.cls ? ' · ' + MASTERY_LABEL[m.cls] : '') + (n.pct_ ? ` · en Lichess se juega el ${n.pct_} de las veces (entre las respuestas de tu repertorio)` : '');
     g.append(el('title', {}, title));
     g.append(el('rect', { class: 'np', width: n.w, height: H, rx: H / 2 }));
     if (!n.ghost && m.total > 1) { // barra de progreso: parte aprendida
@@ -290,7 +317,7 @@ export function renderTree(root, opts = {}) {
       if (f > 0 && f < 1) g.append(el('rect', { class: 'prog', x: H / 2, y: H - 4, width: Math.max(2, (n.w - H) * f), height: 2, rx: 1 }));
     }
     const tx = el('text', { x: n.w / 2, y: H / 2 + 4.5, 'text-anchor': 'middle' }, n.label_);
-    if (n.pct_) { const ts = el('tspan', { class: 'pct', dx: 4 }, n.pct_.trim()); tx.append(ts); }
+    if (n.sub_) { const ts = el('tspan', { class: 'pct', dx: 5 }, n.sub_); tx.append(ts); }
     g.append(tx);
     if (n.name_) g.append(el('text', { class: 'lname', x: n.w + 8, y: H / 2 + 4 }, n.name_));
     gNodes.append(g);

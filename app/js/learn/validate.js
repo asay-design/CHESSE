@@ -80,7 +80,44 @@ export function validateCourse(units = UNITS) {
       for (const s of [...l.steps, ...l.test]) if (s.type === 'move' && s.lines) for (const L of s.lines) if (L.length !== s.moves.length) errs.push(`${l.id}: línea alternativa de distinta longitud`);
     }
   }
+  errs.push(...validateTaught(units));
   return { checked: count, errors: errs };
+}
+
+const ES = { N: 'C', B: 'A', R: 'T', Q: 'D', K: 'R' };
+const esSan = (san) => san.replace(/^[NBRQK]/, (c) => ES[c]).replace(/=([NBRQ])/, (_, c) => '=' + ES[c]);
+const MOVE_TOKEN = /(?:\d+(?:\.|…)\s?|…)((?:[CADTR]?[a-h]?[1-8]?x?[a-h][1-8](?:=[CADT])?|O-O(?:-O)?)[+#]?)/g;
+
+/**
+ * «Nunca se pregunta lo que no se ha explicado»: las preguntas de repertorio de
+ * un examen deben ser posiciones enseñadas en la lección o en una anterior de la
+ * unidad, y las jugadas que cita una pregunta tipo test deben haber salido antes.
+ */
+export function validateTaught(units = UNITS) {
+  const errs = [];
+  const key = (fen, u) => fen.split(' ').slice(0, 4).join(' ') + '|' + u;
+  for (const u of units) {
+    const known = new Set();
+    let text = '';
+    for (const l of u.lessons) {
+      for (const st of l.steps) {
+        text += ' ' + (st.text || '') + ' ' + (st.success || '') + ' ' + (st.explain || '') + ' ' + (st.options || []).join(' ');
+        if (st.type === 'move' && st.fen && st.moves?.[0]) {
+          if (st.repertoire) known.add(key(st.fen, st.moves[0]));
+          try { const c = new Chess(st.fen, { skipValidation: true }); for (const mv of st.moves) { const m = tryMove(c, mv); if (!m) break; text += ' ' + esSan(m.san); } } catch { /* nada */ }
+        }
+      }
+      l.test.forEach((q, i) => {
+        const where = `${l.id} test ${i + 1}`;
+        if (q.type === 'move' && q.repertoire && ![q.moves[0], ...(q.alts || [])].some((m) => known.has(key(q.fen, m)))) errs.push(`${where}: pregunta una posición del repertorio que no se ha enseñado`);
+        if (q.type === 'quiz') {
+          const said = [q.text, q.options?.[q.answer ?? 0] || ''].join(' ');
+          for (const [, mv] of said.matchAll(MOVE_TOKEN)) if (!text.includes(mv.replace(/[+#]$/, ''))) errs.push(`${where}: cita ${mv}, que no ha salido en la lección`);
+        }
+      });
+    }
+  }
+  return errs;
 }
 
 /**

@@ -13,6 +13,39 @@ import { loadPuzzles } from '../puzzles.js';
 
 export const UNITS = [PIEZAS, REGLAS, TACTICA, MATES, APERTURAS, FINALES, TACTICA2, ESTRATEGIA, APERTURAS2, FINALES2, TACTICA3, ESTRATEGIA2, FINALES3, CURSO_ESCOCESA, CURSO_CARO];
 PIEZAS.band = 'Nivel inicial · hasta 800';
+
+// ---------------------------------------------------------------- solo se pregunta lo explicado
+// Una pregunta de repertorio («¿qué juegas aquí?») solo vale si esa posición y
+// esa jugada ya se han enseñado: en la propia lección o en una anterior de la
+// misma unidad (dentro de una unidad las lecciones se abren en orden).
+export const posKey = (fen, uci) => fen.split(' ').slice(0, 4).join(' ') + '|' + uci;
+export function taughtKeys(steps) {
+  const out = new Set();
+  for (const s of steps) if (s.type === 'move' && s.repertoire && s.fen && s.moves?.[0]) out.add(posKey(s.fen, s.moves[0]));
+  return out;
+}
+const MIN_REP_QUESTIONS = 4;
+for (const u of UNITS) {
+  const known = new Set();
+  for (const l of u.lessons) {
+    const own = taughtKeys(l.steps);
+    for (const k of own) known.add(k);
+    const ok = (q) => !(q.type === 'move' && q.repertoire) || [q.moves[0], ...(q.alts || [])].some((m) => known.has(posKey(q.fen, m)));
+    const dropped = l.test.filter((q) => !ok(q)).length;
+    l.test = l.test.filter(ok);
+    // si el filtro deja pocas preguntas de repertorio, se completan con posiciones de esta lección
+    const have = new Set(l.test.filter((q) => q.type === 'move' && q.repertoire).map((q) => posKey(q.fen, q.moves[0])));
+    if (dropped && have.size < MIN_REP_QUESTIONS) {
+      for (const s of l.steps) {
+        if (have.size >= MIN_REP_QUESTIONS * 2) break;
+        if (s.type !== 'move' || !s.repertoire || have.has(posKey(s.fen, s.moves[0]))) continue;
+        if (+s.fen.split(' ')[5] < 3) continue; // las primeras jugadas no tienen gracia
+        have.add(posKey(s.fen, s.moves[0]));
+        l.test.push({ type: 'move', fen: s.fen, orientation: s.orientation, moves: [s.moves[0]], mateOk: false, repertoire: true, text: '¿Qué juegas aquí según tu repertorio?', explain: s.success, success: s.success });
+      }
+    }
+  }
+}
 TACTICA2.band = 'Nivel intermedio · 800-1300';
 TACTICA3.band = 'Nivel avanzado · 1300-1600';
 

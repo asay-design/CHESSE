@@ -12,6 +12,7 @@ import { addActivity } from '../learn/progress.js';
 import { san as fmtSan } from '../notation.js';
 import { newGame } from './play.js';
 import { Explorer } from '../explore.js';
+import { branchTrail, trailEl } from '../optree.js';
 
 const KEY = 'openings:state';
 const DAY = 86400000;
@@ -252,11 +253,21 @@ function trainLine(root, lineId, mode, alive) {
   });
   // historial de la línea (ir hacia atrás) y líneas paralelas al terminar
   ex = new Explorer(board, wrap, { color: rep.color });
+  // en qué rama del árbol estás (se actualiza con cada jugada)
+  const ucis = line.plies.map((p) => p.uci);
+  const trailBox = h('div', { class: 'trail-box' }, trailEl(rep.name, []));
+  const setTrail = (upto) => {
+    const t = branchTrail(ucis, upto);
+    trailBox.replaceChildren(trailEl(rep.name, t));
+    const last = t.at(-1);
+    return last && last.ply === upto - 1 ? last : null; // rama que empieza justo ahora
+  };
   root.replaceChildren(h('div', { class: 'session' },
     h('div', { class: 'session-head' },
       h('a', { class: 'button', href: '#/openings', title: 'Salir' }, icon('x')),
       h('div', { class: 'grow' }, h('div', { class: 'stitle' }, `${rep.name} · ${line.name}${mode === 'learn' ? ' · aprender' : ' · repaso'}`), h('div', { class: 'progress' }, bar)),
       skip),
+    trailBox,
     h('div', { class: 'layout' }, h('div', { class: 'board-col' }, wrap, ex.nav), h('div', { class: 'side-col' }, ex.box, panel))));
   board.setPosition(chess.fen());
   ex.push(chess.fen(), null, '<p class="muted">Posición inicial.</p>');
@@ -275,7 +286,9 @@ function trainLine(root, lineId, mode, alive) {
         const m = tryMove(chess, p.uci);
         board.setPosition(chess.fen(), { lastMove: m, animate: m });
         soundForMove(m, chess);
-        say(rich(`**${fmtSan(p.san)}** · ${p.comment}`));
+        const nb = setTrail(p.ply + 1);
+        const enter = nb ? `<p class="rama-new">${rich(`Entras en la rama **${nb.name}**: ${nb.idea}.`)}</p>` : '';
+        say(rich(`**${fmtSan(p.san)}** · ${p.comment}`) + enter);
         ex.push(chess.fen(), m, rich(`**${fmtSan(p.san)}** · ${p.comment}`));
         continue;
       }
@@ -311,7 +324,8 @@ function trainLine(root, lineId, mode, alive) {
       board.setPosition(chess.fen(), { lastMove: m });
       soundForMove(m, chess);
       if (!tries) playSound('good');
-      say(rich(`✔ **${fmtSan(p.san)}** · ${p.comment}`));
+      const nb = setTrail(p.ply + 1);
+      say(rich(`✔ **${fmtSan(p.san)}** · ${p.comment}`) + (nb ? `<p class="rama-new">${rich(`Entras en la rama **${nb.name}**: ${nb.idea}.`)}</p>` : ''));
       ex.push(chess.fen(), m, rich(`**${fmtSan(p.san)}** · ${p.comment}`));
     }
     bar.style.width = '100%';

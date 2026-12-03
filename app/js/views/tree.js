@@ -10,7 +10,7 @@ import { rich } from '../learn/player.js';
 import { REPERTOIRE, findLine } from '../learn/content/aperturas.js';
 import { getGame } from '../store.js';
 import { matchGame } from '../book.js';
-import { buildTree, renderTree, markPath, topNode, nodeLabel, pliesText, mastery, lineState, MASTERY_LABEL, repDays, loadPopularity } from '../optree.js';
+import { buildTree, renderTree, markPath, topNode, nodeLabel, pliesText, mastery, lineState, MASTERY_LABEL, repDays, loadPopularity, branchTrail, trailEl } from '../optree.js';
 import { getState, lineHref, playFromFen } from './openings.js';
 
 const LAYOUT_KEY = 'chesse:treeLayout';
@@ -94,7 +94,9 @@ export async function viewTree(root, repId, params) {
     const choose = (c) => { view.select(c.key); focusNode(c.key); show(c); };
     const counts = [m.ok && `${m.ok} ${m.ok === 1 ? 'dominada' : 'dominadas'}`, m.due && `${m.due} por repasar`, m.new && `${m.new} sin aprender`].filter(Boolean).join(', ');
     info.replaceChildren(
-      h('div', { class: 'coach-title' }, icon('book'), pliesText(n.plies.slice(-2))),
+      trailEl(rep.name, branchTrail(n.key ? n.key.split(' ') : [])),
+      h('div', { class: 'coach-title' }, icon('book'), n.nick ? `${n.nick[0]} · ${pliesText(n.plies.slice(0, 1))}` : pliesText(n.plies.slice(-2))),
+      n.nick ? h('p', { class: 'small' }, n.nick[1][0].toUpperCase() + n.nick[1].slice(1) + '.') : '',
       h('p', { class: 'muted small' }, `${n.lines.length} ${n.lines.length === 1 ? 'línea pasa' : 'líneas pasan'} por aquí · ${counts}`),
       h('div', { class: 'tree-comments' }, ...n.plies.map((p) => h('p', { class: 'small' + (p.color === rep.color ? '' : ' rival'), html: rich(`**${pliesText([p])}** · ${p.comment}`) }))),
       n.ends.length ? h('p', { class: 'small hl' }, icon('flag'), ' Aquí termina: ', n.ends.map((l) => l.name).join(', ')) : '',
@@ -104,7 +106,7 @@ export async function viewTree(root, repId, params) {
           h('div', { class: 'tree-kids' }, ...kidsRival.map((c) => {
             const cm = mastery(c, st);
             return h('button', { class: 'tkid m-' + cm.cls, onclick: () => choose(c), title: MASTERY_LABEL[cm.cls] },
-              h('span', { class: 'dot' }), pliesText(c.plies.slice(0, 2)),
+              h('span', { class: 'dot' }), c.nick ? h('strong', {}, c.nick[0] + ' ') : '', pliesText(c.plies.slice(0, c.nick ? 1 : 2)),
               h('span', { class: 'muted small' }, ` ${c.lines.length} ${c.lines.length === 1 ? 'línea' : 'líneas'}${c.alt ? ' · alternativa' : ''}${c.share != null ? ` · ${Math.round(c.share * 100)} % en Lichess` : ''}`));
           })))
         : '',

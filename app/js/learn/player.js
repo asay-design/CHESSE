@@ -16,7 +16,8 @@ import { analysisEngine } from '../engine.js';
 import { Board } from '../board.js';
 import { icon } from '../icons.js';
 import { Explorer } from '../explore.js';
-import { buildTree, renderTree, pliesText, loadPopularity } from '../optree.js';
+import { buildTree, renderTree, pliesText, loadPopularity, branchTrail, trailEl } from '../optree.js';
+import { findLine } from './content/aperturas.js';
 import { narrateAgainst } from '../combo.js';
 import { store } from '../store.js';
 
@@ -130,7 +131,10 @@ export class StepPlayer {
     this.ex.setFree(false);
     this.ex.enabled = !graded; // en los exámenes no se navega
     this.ex.color = step.orientation || (step.fen ? step.fen.split(' ')[1] : null);
-    this.panel.append(this.ex.box, text, body, fb, actions);
+    // en las líneas de repertorio: en qué rama del árbol estás
+    const fl = step.line ? findLine(step.line) : null;
+    const trail = fl ? trailEl(fl.rep.name, branchTrail(fl.line.plies.map((p) => p.uci), step.ply)) : '';
+    this.panel.append(trail, this.ex.box, text, body, fb, actions);
     this._show(step.fen, step);
 
     return new Promise((resolve) => {

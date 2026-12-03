@@ -178,7 +178,7 @@ export function findLine(id) {
 export function lineSteps(lineId, intro, fromPly = 0) {
   const { rep, line } = findLine(lineId);
   const steps = [];
-  if (intro) steps.push({ type: 'info', fen: line.plies[fromPly].fen, orientation: rep.color, text: intro });
+  if (intro) steps.push({ type: 'info', fen: line.plies[fromPly].fen, orientation: rep.color, text: intro, line: lineId, ply: fromPly });
   let pending = [];
   for (const p of line.plies.slice(fromPly)) {
     if (p.color !== rep.color) { pending.push(p); continue; }
@@ -187,7 +187,7 @@ export function lineSteps(lineId, intro, fromPly = 0) {
     steps.push({
       type: 'move', fen: p.fen, orientation: rep.color, moves: [p.uci], mateOk: false, repertoire: true,
       text: (opp ? opp + '\n\n' : '') + `Ahora juegas tú. **Pista:** ${p.comment}`,
-      success: p.comment,
+      success: p.comment, line: lineId, ply: p.ply,
     });
   }
   return steps;
@@ -291,7 +291,7 @@ export const APERTURAS2 = {
         { type: 'move', fen: 'r1b2rk1/ppppnppp/2n2q2/2b5/2BNP3/2P1B3/PP3PPP/RN1QK2R w KQ - 3 8', moves: ['e1g1'], accept: 'engine', text: 'Las negras ya han enrocado. Completa tu desarrollo: pon el rey a salvo.' },
       ],
       test: [
-        { type: 'quiz', text: 'Tras 1.e4 e5 2.Cf3 Cc6 3.d4 exd4 4.Cxd4, tu caballo en d4 está…', options: ['Centralizado y activo', 'En peligro siempre', 'Mal colocado'], answer: 0 },
+        { type: 'quiz', text: 'En la Escocesa, después de recuperar el peón de d4 con el caballo, ese caballo está…', options: ['Centralizado y activo', 'En peligro siempre', 'Mal colocado'], answer: 0 },
         { type: 'quiz', text: 'Si las negras rompen con …d5, una buena idea es…', options: ['Cambiar en d5 y jugar contra sus peones', 'Dejar que tomen en e4 sin hacer nada', 'Retirar el caballo a b3 siempre'], answer: 0 },
         { type: 'quiz', text: 'Con enroque largo en la Escocesa, ¿qué sueles hacer?', options: ['Atacar con los peones del flanco de rey', 'Avanzar los peones de tu enroque', 'Cambiar todas las piezas'], answer: 0 },
         { type: 'quiz', text: '¿Cuál es el refuerzo típico del caballo de d4?', options: ['c3 y Ae3', 'h4 y g4', 'a4 y b4'], answer: 0 },
