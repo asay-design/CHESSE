@@ -15,6 +15,7 @@ import { repForColor, bookState, pickBookMove } from '../book.js';
 import { endgame } from '../insights.js';
 import { findLesson } from '../learn/course.js';
 import { capturesEl } from '../material.js';
+import { claudeAvailable, ClaudeLink, gameState, insightFor } from '../claude.js';
 
 // [minutos, incremento] · null = tiempo infinito
 const TIMES = { inf: null, '3+2': [3, 2], '5+0': [5, 0], '10+0': [10, 0], '15+10': [15, 10], '30+0': [30, 0] };
@@ -84,6 +85,8 @@ export function avatar(bot, size = '') {
 
 async function setupScreen(root) {
   let mode = settings.get('playMode');
+  const claudeOk = await claudeAvailable();
+  if (mode === 'claude' && !claudeOk) mode = 'free';
   let level = settings.get('botLevel');
   let color = settings.get('botColor');
   let time = settings.get('time');
@@ -120,8 +123,18 @@ async function setupScreen(root) {
   updateLabel();
   const freeEl = h('div', {}, h('label', {}, 'Dificultad'), lvlLabel, slider);
 
-  const showMode = () => { ladderEl.hidden = mode !== 'ladder'; freeEl.hidden = mode !== 'free'; };
-  showMode();
+  // --- contra Claude (solo con serve.py --claude en este ordenador)
+  const claudeState = h('p', { class: 'muted small' });
+  const claudeEl = h('div', { class: 'claude-setup' },
+    h('p', {}, h('strong', {}, 'Claude juega contra ti y te va guiando: '), 'elige sus jugadas con ayuda de Stockfish, te explica sus planes y los tuyos, y te marca casillas y flechas en el tablero. Puedes preguntarle lo que quieras durante la partida.'),
+    h('p', { class: 'muted small' }, 'En Claude Code, abierto en la carpeta de CHESSE, escribe ', h('code', {}, '/partida'), '. Sin reloj: Claude tarda unos segundos en cada jugada.'),
+    claudeState);
+  if (claudeOk) claudeState.textContent = claudeOk.claudeListening ? 'Claude está conectado y te espera.' : 'Claude aún no está conectado: puedes empezar igual y escribir /partida después.';
+  let extras = null;
+  const showMode = () => {
+    ladderEl.hidden = mode !== 'ladder'; freeEl.hidden = mode !== 'free'; claudeEl.hidden = mode !== 'claude';
+    if (extras) extras.hidden = mode === 'claude';
+  };
 
   const cMin = h('input', { type: 'number', min: 1, max: 300, value: settings.get('customMin'), onchange: (e) => settings.set('customMin', e.target.value) });
   const cInc = h('input', { type: 'number', min: 0, max: 120, value: settings.get('customInc'), onchange: (e) => settings.set('customInc', e.target.value) });
@@ -132,10 +145,11 @@ async function setupScreen(root) {
 
   root.replaceChildren(h('div', { class: 'card setup' },
     h('h2', {}, 'Jugar'),
-    seg({ ladder: ['trophy', 'Escalera de rivales'], free: ['sliders', 'Partida libre'] }, () => mode, (v) => { mode = v; settings.set('playMode', v); }, showMode),
-    ladderEl, freeEl,
+    seg({ ladder: ['trophy', 'Escalera de rivales'], free: ['sliders', 'Partida libre'], ...(claudeOk ? { claude: ['chat', 'Contra Claude'] } : {}) }, () => mode, (v) => { mode = v; settings.set('playMode', v); }, showMode),
+    ladderEl, freeEl, claudeEl,
     h('label', {}, 'Juegas con'),
     seg({ w: 'Blancas', b: 'Negras', r: 'Al azar' }, () => color, (v) => { color = v; }),
+    extras = h('div', {},
     h('label', {}, 'Apertura'),
     seg({ free: ['pawn', 'Libre'], rep: ['book', 'Mi repertorio'] }, () => opening, (v) => { opening = v; settings.set('openingMode', v); }),
     h('p', { class: 'muted small' }, 'Con «Mi repertorio», el bot juega las líneas que estudias: Escocesa si llevas blancas, Caro-Kann si llevas negras. Si te sales de la teoría, te avisa.'),
@@ -144,11 +158,20 @@ async function setupScreen(root) {
     custom,
     h('label', { class: 'check' }, coachBox, h('span', {}, h('strong', {}, 'Profesor en la partida'), h('span', { class: 'muted small' }, ' · te avisa antes de un error grave y te da pistas'))),
     h('label', {}, 'Velocidad de respuesta del bot'),
-    delayControl(),
+    delayControl()),
     h('button', { class: 'primary wide', onclick: async () => {
       settings.set('botLevel', level); settings.set('botColor', color); settings.set('time', time); settings.set('ladderBot', botId);
       const userColor = color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : color;
       const tc = time === 'custom' ? [Math.max(1, +cMin.value || 10), Math.max(0, +cInc.value || 0)] : TIMES[time];
+      if (mode === 'claude') {
+        const g = newGame({ level, userColor, time: 'inf', tc: null, coach: false });
+        g.opponent = 'claude';
+        g.chat = [];
+        await store.set('current', g);
+        await playEngine().newGame();
+        gameScreen(root, g);
+        return;
+      }
       const bot = mode === 'ladder' ? botById(botId) : null;
       const g = newGame({ level: bot ? bot.level : level, botId: bot?.id || null, userColor, time: tc ? `${tc[0]}+${tc[1]}` : 'inf', tc, coach: coachBox.checked,
         rep: opening === 'rep' ? repForColor(userColor)?.id : null });
@@ -157,6 +180,7 @@ async function setupScreen(root) {
       gameScreen(root, g);
     } }, icon('pawn'), 'Empezar'),
   ));
+  showMode();
 }
 
 export function newGame({ level, botId = null, userColor, time, tc, coach = false, rep = null, line = null }) {
@@ -171,7 +195,9 @@ function gameScreen(root, g) {
   for (const u of g.moves) tryMove(chess, u);
   const L = levelInfo(g.level);
   const bot = g.botId ? botById(g.botId) : null;
-  const botName = bot ? `${bot.name} (~${L.elo})` : `Bot · ${L.label} (~${L.elo})`;
+  const isClaude = g.opponent === 'claude';
+  const botName = isClaude ? 'Claude' : bot ? `${bot.name} (~${L.elo})` : `Bot · ${L.label} (~${L.elo})`;
+  const rivalName = isClaude ? 'Claude' : bot ? bot.name : 'El bot';
   const coach = new Coach();
   let token = null;
   let tickTimer = null;
@@ -225,7 +251,7 @@ function gameScreen(root, g) {
   });
   function showStatus() {
     if (g.result) return;
-    status.textContent = chess.turn() === g.userColor ? 'Tu turno' : `${bot ? bot.name : 'El bot'} está pensando…`;
+    status.textContent = chess.turn() === g.userColor ? 'Tu turno' : `${rivalName} está pensando…`;
     const bk = book();
     if (bk?.next.length) status.append(h('span', { class: 'book-info' }, ' · ', icon('book'), ' Teoría: ' + lineName(bk.lines)));
     const q = board.premoves;
@@ -233,9 +259,38 @@ function gameScreen(root, g) {
   }
   function clearPremove() { board.setPremove(null); }
 
+  // --- panel de Claude (partida contra Claude)
+  const claudeMsgs = h('div', { class: 'claude-msgs' });
+  const claudeConn = h('div', { class: 'claude-conn muted small' });
+  const askInput = h('input', { type: 'text', maxlength: 500, placeholder: 'Pregúntale a Claude…', 'aria-label': 'Pregunta para Claude' });
+  const claudeEl = isClaude ? h('div', { class: 'claude-panel' },
+    h('div', { class: 'coach-title' }, icon('chat'), 'Claude', claudeConn),
+    claudeMsgs,
+    h('form', { class: 'claude-ask', onsubmit: (e) => { e.preventDefault(); ask(); } }, askInput, h('button', { type: 'submit', title: 'Enviar' }, icon('send')))) : '';
+  function addMsg(text, from = 'claude', save = true) {
+    claudeMsgs.append(h('div', { class: 'cmsg ' + from }, h('p', { html: rich(text) })));
+    claudeMsgs.scrollTop = claudeMsgs.scrollHeight;
+    if (save) { (g.chat ||= []).push({ from, text }); if (g.chat.length > 60) g.chat.splice(0, g.chat.length - 60); persist(); }
+  }
+  function setConn(j) {
+    if (!isClaude) return;
+    claudeConn.textContent = j.offline ? ' · sin conexión con serve.py' : j.claudeListening ? ' · conectado' : ' · no conectado: escribe /partida en Claude Code';
+    claudeConn.classList.toggle('off', !!j.offline || !j.claudeListening);
+  }
+  const link = isClaude ? new ClaudeLink({ onCommand: (c) => claudeCommand(c), onStatus: setConn, guard: () => !destroyed && boardWrap.isConnected }) : null;
+  let claudeReady = Promise.resolve(); // el aviso de partida nueva llega a Claude antes que el primer «te toca»
+  const sendClaude = (type, extra = {}) => link?.send({ type, ...extra, state: gameState(chess, g) });
+  function ask() {
+    const t = askInput.value.trim();
+    if (!t) return;
+    askInput.value = '';
+    addMsg(t, 'user');
+    sendClaude('question', { text: t });
+  }
+
   root.replaceChildren(h('div', { class: 'layout' },
     h('div', { class: 'board-col' }, topBar, boardWrap, botBar),
-    h('div', { class: 'side-col' }, status, viewEl, coachEl, movesEl, nav, actions)));
+    h('div', { class: 'side-col' }, status, viewEl, coachEl, claudeEl, movesEl, nav, actions)));
 
   function say(title, text, extra = []) {
     coachEl.hidden = false;
@@ -249,7 +304,7 @@ function gameScreen(root, g) {
       : h('span', { class: 'clock inf', title: 'Tiempo infinito' }, icon('infinity')));
     const botC = g.userColor === 'w' ? 'b' : 'w';
     const thinking = !g.result && chess.turn() === botC;
-    topBar.replaceChildren(h('div', { class: 'who' }, h('span', { class: 'name' + (thinking ? ' thinking' : '') }, bot ? avatar(bot, 'small') : icon('bot'), botName), caps[botC] || ''), clk(botC));
+    topBar.replaceChildren(h('div', { class: 'who' }, h('span', { class: 'name' + (thinking ? ' thinking' : '') }, bot ? avatar(bot, 'small') : icon(isClaude ? 'chat' : 'bot'), botName), caps[botC] || ''), clk(botC));
     botBar.replaceChildren(h('div', { class: 'who' }, h('span', { class: 'name' }, icon('user'), 'Tú'), caps[g.userColor] || ''), clk(g.userColor));
   }
 
@@ -356,9 +411,10 @@ function gameScreen(root, g) {
     }
     const myTurn = chess.turn() === g.userColor;
     actions.replaceChildren(
+      isClaude && !myTurn ? h('button', { onclick: engineForClaude, title: 'Si Claude tarda o no está conectado, mueve el motor en su lugar' }, icon('bot'), 'Que mueva el motor') : '',
       h('button', { onclick: hint, disabled: !myTurn || coachBusy, title: 'Pista (cada pulsación da más ayuda)' }, icon('bulb'), hintLevel ? `Pista ${Math.min(hintLevel + 1, 3)}/3` : 'Pista'),
       h('button', { onclick: showThreat, disabled: !myTurn || coachBusy, title: '¿Qué amenaza el rival?' }, icon('eye'), 'Amenaza'),
-      h('button', { class: g.coach ? 'toggle on' : 'toggle', onclick: () => { g.coach = !g.coach; persist(); renderActions(); }, title: 'Profesor en la partida' }, icon('cap'), g.coach ? 'Profesor: sí' : 'Profesor: no'),
+      isClaude ? '' : h('button', { class: g.coach ? 'toggle on' : 'toggle', onclick: () => { g.coach = !g.coach; persist(); renderActions(); }, title: 'Profesor en la partida' }, icon('cap'), g.coach ? 'Profesor: sí' : 'Profesor: no'),
       h('button', { onclick: undo, title: 'Deshacer' }, icon('undo'), 'Deshacer'),
       h('button', { onclick: () => board.flip(), title: 'Girar tablero' }, icon('flip')),
       h('button', { onclick: offerDraw, title: 'Ofrecer tablas' }, icon('equal'), 'Tablas'),
@@ -520,7 +576,8 @@ function gameScreen(root, g) {
 
   async function botTurn() {
     if (g.result || chess.turn() === g.userColor) return;
-    status.textContent = `${bot ? bot.name : 'El bot'} está pensando…`;
+    status.textContent = `${rivalName} está pensando…`;
+    if (isClaude) { renderActions(); claudeReady.then(() => sendClaude('your-turn')); return; } // la jugada llega como orden «move»
     token = playEngine().token();
     const myToken = token;
     const fen = chess.fen();
@@ -540,9 +597,14 @@ function gameScreen(root, g) {
     if (destroyed || myToken.cancelled || g.result || chess.fen() !== fen) return;
     const m = tryMove(chess, uci);
     if (!m) return;
+    await landRival(m, bk);
+  }
+
+  /** La jugada del rival (bot, Claude o el motor en su lugar) ya está hecha en `chess`: la registra y sigue. */
+  async function landRival(m, bk = null) {
     g.moves.push(m.from + m.to + (m.promotion || ''));
     applyClock(m.color);
-    soundForMove(m, chess);
+    if (!isClaude) soundForMove(m, chess);
     exitView(); // si estabas mirando jugadas anteriores, vuelves a la partida
     const pm = board.premoves[0] || null;
     if (bk?.next.length) { const after = book(); if (!after.next.length) bookEnded(after); }
@@ -565,6 +627,52 @@ function gameScreen(root, g) {
     if (g.coach) coach.prepare(chess.fen());
   }
 
+  // ---------------- órdenes de Claude (ya validadas en claude.js)
+  async function claudeCommand(c) {
+    const ok = (data = null) => c.id && link.reply(c.id, true, data);
+    const fail = (err, data = null) => c.id && link.reply(c.id, false, data, err);
+    // con el tablero en una jugada anterior, las flechas se guardan para la posición actual
+    const tgt = viewPly != null && stash ? stash : board;
+    const paint = () => { if (tgt === board) { board.setArrows(board.arrows); board.setMarks(board.marks); } };
+    switch (c.type) {
+      case 'say': addMsg(c.text); return ok();
+      case 'arrows': tgt.arrows = c.arrows; paint(); return ok();
+      case 'marks': tgt.marks = c.marks; paint(); return ok();
+      case 'clear': tgt.arrows = []; tgt.marks = {}; paint(); return ok();
+      case 'insight': return ok(await insightFor(chess.fen(), g.userColor));
+      case 'move': {
+        if (g.result) return fail('la partida ha terminado', gameState(chess, g));
+        if (chess.turn() === g.userColor) return fail('no es tu turno: espera la jugada del usuario', gameState(chess, g));
+        const test = new Chess(chess.fen());
+        const isUci = /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(c.move);
+        let m = isUci ? tryMove(test, c.move) : null;
+        if (!m) { try { m = test.move(c.move.replace(/0/g, 'O')); } catch { m = null; } }
+        if (!m) return fail(`jugada ilegal: ${c.move}`, { legal: chess.moves() });
+        tryMove(chess, m.from + m.to + (m.promotion || ''));
+        if (c.text) addMsg(c.text);
+        soundForMove(m, chess);
+        await landRival(m);
+        return ok({ san: m.san, ...gameState(chess, g) });
+      }
+      default: return fail('orden desconocida');
+    }
+  }
+
+  /** Si Claude no contesta, el motor mueve por él (al nivel elegido) y se lo cuenta. */
+  async function engineForClaude() {
+    if (g.result || chess.turn() === g.userColor) return;
+    const fen = chess.fen();
+    token = playEngine().token();
+    const uci = await botMove(playEngine(), fen, g.level, token);
+    if (destroyed || g.result || chess.fen() !== fen) return;
+    const m = tryMove(chess, uci);
+    if (!m) return;
+    soundForMove(m, chess);
+    await landRival(m);
+    addMsg(`El motor ha jugado **${fmtSan(m.san)}** por Claude.`, 'sys');
+    sendClaude('engine-moved', { san: m.san });
+  }
+
   async function undo() {
     if (g.result || !g.moves.length || coachBusy) return;
     if (token) playEngine().cancel(token);
@@ -576,12 +684,13 @@ function gameScreen(root, g) {
     hush(); hintLevel = 0;
     refresh(false);
     await persist();
+    if (isClaude) sendClaude('undo');
     if (chess.turn() !== g.userColor) botTurn();
   }
 
   async function offerDraw() {
     if (g.result) return;
-    status.textContent = `${bot ? bot.name : 'El bot'} está pensando tu oferta…`;
+    status.textContent = `${rivalName} está pensando tu oferta…`;
     const res = await playEngine().analyse(chess.fen(), { depth: 10 });
     const botToMove = chess.turn() !== g.userColor;
     const cp = res?.lines[0]?.mate != null ? (res.lines[0].mate > 0 ? 1000 : -1000) : (res?.lines[0]?.cp ?? 0);
@@ -606,6 +715,7 @@ function gameScreen(root, g) {
     playSound(userWon ? 'good' : 'end');
     const outcome = userWon ? 'w' : draw ? 'd' : 'l';
     addActivity('games', userWon ? 15 : draw ? 8 : 4);
+    if (isClaude) sendClaude('game-over', { result, termination });
     if (bot) {
       const unlocked = await recordLadder(bot.id, outcome);
       say([avatar(bot, 'small'), bot.name], userWon ? bot.win : draw ? 'Tablas. ¡La próxima la gano yo!' : bot.lose,
@@ -613,7 +723,7 @@ function gameScreen(root, g) {
     }
     const white = g.userColor === 'w' ? 'Tú' : botName;
     const black = g.userColor === 'b' ? 'Tú' : botName;
-    chess.setHeader('Event', bot ? `CHESSE · Escalera (${bot.name})` : 'CHESSE vs bot');
+    chess.setHeader('Event', bot ? `CHESSE · Escalera (${bot.name})` : isClaude ? 'CHESSE vs Claude' : 'CHESSE vs bot');
     chess.setHeader('Date', new Date(g.startedAt).toISOString().slice(0, 10).replace(/-/g, '.'));
     chess.setHeader('White', white);
     chess.setHeader('Black', black);
@@ -621,7 +731,7 @@ function gameScreen(root, g) {
     if (g.tc) chess.setHeader('TimeControl', `${g.tc[0] * 60}+${g.tc[1]}`);
     await saveGame({
       id: g.id, date: g.startedAt, white, black, userColor: g.userColor, result, termination, botId: g.botId, startFen: g.startFen, opening: g.opening, rep: g.rep, bookExit: g.bookExit || null,
-      moves: g.moves, pgn: chess.pgn(), level: g.level, time: g.time, undos: g.undos, hints: g.hints, coachSaves: g.coachSaves, coached: !!g.coach, analysis: null,
+      moves: g.moves, pgn: chess.pgn(), level: g.level, opponent: g.opponent || null, time: g.time, undos: g.undos, hints: g.hints, coachSaves: g.coachSaves, coached: !!g.coach, analysis: null,
     });
     await persist();
     refresh(false);
@@ -631,6 +741,7 @@ function gameScreen(root, g) {
     const keep = g.startFen || g.rep;
     const ng = newGame({ level: g.level, botId: g.botId, userColor: keep ? g.userColor : (g.userColor === 'w' ? 'b' : 'w'), time: g.time, tc: g.tc, coach: g.coach, rep: g.rep, line: g.line });
     if (g.startFen) { ng.startFen = g.startFen; ng.opening = g.opening; }
+    if (isClaude) { ng.opponent = 'claude'; ng.chat = []; }
     store.set('current', ng).then(() => gameScreen(root, ng));
   }
 
@@ -653,6 +764,12 @@ function gameScreen(root, g) {
   g.paused = false;
   refresh(false);
   if (bot && !g.moves.length) say([avatar(bot, 'small'), bot.name], bot.hello);
+  if (isClaude) {
+    for (const x of g.chat || []) addMsg(x.text, x.from, false);
+    if (!g.chat?.length) addMsg('Partida contra Claude. Si Claude aún no está conectado, en Claude Code escribe **/partida**. Puedes preguntarle lo que quieras aquí abajo.', 'sys', false);
+    link.start();
+    if (!g.result) claudeReady = sendClaude(g.moves.length ? 'hello' : 'game-start');
+  }
   if (g.rep && !g.startFen && !g.moves.length) {
     const ln = g.line && (REPERTOIRE[g.rep].lines.find((l) => l.id === g.line) || REPERTOIRE[g.rep].chapters.find((c) => c.id === g.line));
     say([icon('book'), ln ? ln.name : REPERTOIRE[g.rep].name], ln
@@ -667,6 +784,7 @@ function gameScreen(root, g) {
 
   return () => {
     destroyed = true;
+    link?.stop();
     window.removeEventListener('keydown', onKey);
     clearInterval(tickTimer);
     if (token) playEngine().cancel(token);

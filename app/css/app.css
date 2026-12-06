@@ -565,3 +565,19 @@ details.chapter .actions { margin: 6px 0; }
 .ramas .rama.cur { background: var(--teal-deep); border-color: var(--teal); font-weight: 600; }
 .trail-box { margin: -2px 0 8px; }
 .rama-new { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: var(--teal-deep); border: 1px solid var(--teal-soft); font-size: .92em; }
+
+/* --- partida contra Claude */
+.claude-setup { margin: 8px 0; }
+.claude-setup code { background: var(--panel2); padding: 1px 6px; border-radius: 4px; }
+.claude-panel { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--sky); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.claude-panel .coach-title > .ic { color: var(--sky); }
+.claude-conn { font-weight: 400; }
+.claude-conn.off { color: var(--coral); }
+.claude-msgs { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.cmsg { padding: 6px 10px; border-radius: 10px; max-width: 92%; }
+.cmsg p { margin: 0; }
+.cmsg.claude { background: var(--panel2); align-self: flex-start; }
+.cmsg.user { background: var(--teal-deep); align-self: flex-end; }
+.cmsg.sys { color: var(--muted); font-size: .9em; align-self: center; text-align: center; }
+.claude-ask { display: flex; gap: 6px; }
+.claude-ask input { flex: 1; min-width: 0; }

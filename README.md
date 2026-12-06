@@ -46,6 +46,25 @@ sudo snap install chromium        # la app se abre en su propia ventana, como un
 
 **Para tenerla en el menú de aplicaciones:** ejecuta una vez `tools/instalar-lanzador.sh`. Aparecerá "CHESSE", con el icono del queso.
 
+## Jugar contra Claude (opcional, solo en tu ordenador)
+
+Claude, en Claude Code, juega contra ti y te guía: elige sus jugadas con ayuda de Stockfish, te explica los planes de los dos bandos, marca casillas y dibuja flechas en el tablero y contesta lo que le preguntes desde la app.
+
+```bash
+python3 serve.py --claude
+```
+
+Después, en Claude Code abierto en esta carpeta, escribe `/partida` y, en la app, elige **Jugar → Contra Claude**.
+
+- **No hay costes aparte:** nadie llama a la API de Claude. Quien juega es tu conversación de Claude Code, así que gasta de los límites de tu suscripción como cualquier otro mensaje.
+- **Seguridad:**
+  - Sin `--claude`, la función no existe. En GitHub Pages tampoco existe.
+  - El puente solo acepta conexiones de este ordenador.
+  - La app se identifica con una cookie `HttpOnly; SameSite=Strict` y Claude con un token en `~/.config/chesse/claude-token` (permisos 600). Los dos son aleatorios, cambian en cada arranque y no están en el repositorio.
+  - Las peticiones de otros dominios u orígenes se rechazan, también las del motor nativo (protección contra el DNS rebinding).
+  - La app valida cada orden de Claude antes de usarla: casillas, colores de una lista fija y jugadas legales. El texto se muestra siempre escapado.
+- El script `tools/claude_bridge.py` es la única puerta de Claude a la partida. Las órdenes `wait`, `state`, `insight`, `say`, `arrows`, `marks`, `move`… se describen en `python3 tools/claude_bridge.py help`.
+
 ## Cómo usarla en el móvil (Android)
 
 La app es una **PWA**: Chrome la instala como una app normal (icono, pantalla completa) y después funciona **sin conexión**. Para instalarla, el móvil tiene que abrirla una vez desde una dirección segura (`https://` o `localhost`). Hay tres formas:
@@ -108,7 +127,7 @@ Cada dispositivo guarda sus propios datos, sin servidor. Para pasarlos de uno a 
 ### Estructura
 
 ```
-serve.py                 servidor local (solo biblioteca estándar): cabeceras COOP/COEP y puente al Stockfish nativo
+serve.py                 servidor local (solo biblioteca estándar): cabeceras COOP/COEP, puente al Stockfish nativo y, con --claude, a Claude Code
 app/                     la app (HTML + JS sin compilación)
   index.html, sw.js, manifest.webmanifest
   js/                    lógica (motor, tablero, bot, análisis, profesor, puzzles, escalera, coach)
