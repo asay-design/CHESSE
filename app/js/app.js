@@ -11,6 +11,7 @@ import { viewOpenings, viewTrain, dueLines } from './views/openings.js';
 import { viewTree } from './views/tree.js';
 import { viewCalc } from './views/calc.js';
 import { viewPlanPick } from './views/planpick.js';
+import { viewMayhem } from './views/mayhem.js';
 import { viewProgress } from './views/progress.js';
 import { viewCoords } from './views/coords.js';
 import { viewVisual } from './views/visual.js';
@@ -32,7 +33,10 @@ async function route() {
   const [path, query] = hash.split('?');
   const params = new URLSearchParams(query || '');
   const seg = path.split('/').filter(Boolean);
-  $$('nav a').forEach((a) => a.classList.toggle('on', a.dataset.sec === seg[0] || (seg[0] === 'analysis' && a.dataset.sec === 'games') || ((seg[0] === 'openings' || seg[0] === 'progress') && a.dataset.sec === 'learn')));
+  // Mayhem cambia el color de toda la app mientras estás en él
+  if (seg[0] === 'mayhem') document.documentElement.dataset.mode = 'mayhem';
+  else delete document.documentElement.dataset.mode;
+  $$('nav a').forEach((a) => a.classList.toggle('on', a.dataset.sec === seg[0] || (seg[0] === 'analysis' && a.dataset.sec === 'games') || (seg[0] === 'mayhem' && a.dataset.sec === 'play') || ((seg[0] === 'openings' || seg[0] === 'progress') && a.dataset.sec === 'learn')));
   main.replaceChildren();
   window.scrollTo(0, 0);
   try {
@@ -49,6 +53,7 @@ async function route() {
       case 'progress': cleanup = await viewProgress(main); break;
       case 'openings': cleanup = seg[1] === 'tree' ? await viewTree(main, seg[2], params) : seg[1] === 'plan' ? await viewPlanPick(main, seg[2]) : seg[1] ? await viewTrain(main, seg[1], seg[2]) : await viewOpenings(main); break;
       case 'play': cleanup = await viewPlay(main); break;
+      case 'mayhem': cleanup = await viewMayhem(main); break;
       case 'analysis': cleanup = await viewAnalysis(main, seg[1]); break;
       case 'puzzles': cleanup = seg[1] === 'play' ? await viewPuzzlePlay(main, params) : seg[1] === 'calc' ? await viewCalc(main, seg[2]) : await viewPuzzlesHome(main); break;
       case 'games': cleanup = await viewGames(main); break;

@@ -365,6 +365,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return True
 
     def _claude_get(self):
+        if not self.relay and self.path.startswith("/api/claude/status"):
+            return self._json(200, {"enabled": False})  # sin --claude: la app oculta la opción, sin errores en la consola
         if not self._claude_gate():
             return None
         r = self.relay

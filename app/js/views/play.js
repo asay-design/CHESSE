@@ -145,6 +145,7 @@ async function setupScreen(root) {
 
   root.replaceChildren(h('div', { class: 'card setup' },
     h('h2', {}, 'Jugar'),
+    h('a', { class: 'mayhem-link', href: '#/mayhem' }, icon('flame'), h('span', { class: 'ml-text' }, h('strong', {}, 'Mayhem'), h('span', { class: 'small' }, ' · ajedrez con dados: contra el bot o 2 jugadores')), icon('next')),
     seg({ ladder: ['trophy', 'Escalera de rivales'], free: ['sliders', 'Partida libre'], ...(claudeOk ? { claude: ['chat', 'Contra Claude'] } : {}) }, () => mode, (v) => { mode = v; settings.set('playMode', v); }, showMode),
     ladderEl, freeEl, claudeEl,
     h('label', {}, 'Juegas con'),
