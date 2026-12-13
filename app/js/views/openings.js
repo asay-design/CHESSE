@@ -113,7 +113,7 @@ export async function viewOpenings(root) {
           h('div', { class: 'actions' },
             h('a', { class: 'button', href: `#/learn/lesson/curso-${ch.id}` }, icon('cap'), 'Lección del curso'),
             h('a', { class: 'button', href: `#/openings/tree/${rep.id}?ch=${ch.id}`, title: 'Las ramas de este capítulo' }, icon('tree'), 'Árbol'),
-            h('a', { class: 'button', href: `#/puzzles/play?mode=opening&op=${ch.id}`, title: 'Tácticas de partidas reales de este capítulo' }, icon('puzzle'), 'Puzzles')),
+            rep.noPuzzles ? '' : h('a', { class: 'button', href: `#/puzzles/play?mode=opening&op=${ch.id}`, title: 'Tácticas de partidas reales de este capítulo' }, icon('puzzle'), 'Puzzles')),
           h('div', { class: 'lnodes' }, ...ls.map((l) => {
             const s = lineStatus(st, l.id);
             return h('div', { class: 'lnode line-' + s.cls },
@@ -225,7 +225,7 @@ export async function viewTrain(root, mode, id) {
       h('div', { class: 'actions' },
         h('button', { onclick: () => playLine(last), title: 'Partida completa: el bot juega esta línea desde la primera jugada' }, icon('pawn'), 'Jugar la línea contra el bot'),
         h('button', { onclick: () => playFrom(last), title: 'El bot empieza desde la posición final de la línea' }, icon('pawn'), 'Jugar desde el final'),
-        h('a', { class: 'button', href: `#/puzzles/play?mode=opening&op=${lastLine.chapter}`, title: 'Tácticas de partidas reales de este capítulo' }, icon('puzzle'), 'Puzzles de esta apertura')),
+        REPERTOIRE[lastLine.rep]?.noPuzzles ? '' : h('a', { class: 'button', href: `#/puzzles/play?mode=opening&op=${lastLine.chapter}`, title: 'Tácticas de partidas reales de este capítulo' }, icon('puzzle'), 'Puzzles de esta apertura')),
       h('div', { class: 'actions' },
         h('button', { onclick: () => viewTrain(root, 'review', last) }, icon('repeat'), 'Otra vez'),
         h('a', { class: 'button', href: `#/openings/tree/${findLine(last).rep.id}?ch=${lastLine.chapter}&line=${last}`, title: 'Dónde está esta línea entre las demás ramas' }, icon('tree'), 'Ver en el árbol'),

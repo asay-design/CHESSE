@@ -126,7 +126,7 @@ export async function viewTree(root, repId, params) {
         h('button', { onclick: () => playFromFen(n.fenAfter, rep.color, `${rep.name}: ${pliesText(n.plies.slice(-2))}`), title: 'Partida contra el bot desde esta posición' }, icon('pawn'), 'Jugar desde aquí')),
       ch ? h('div', { class: 'actions' },
         h('a', { class: 'button', href: `#/learn/lesson/curso-${ch.id}` }, icon('cap'), 'Lección: ' + ch.name),
-        h('a', { class: 'button', href: `#/puzzles/play?mode=opening&op=${ch.id}`, title: 'Tácticas de partidas reales de este capítulo' }, icon('puzzle'), 'Puzzles')) : '');
+        rep.noPuzzles ? '' : h('a', { class: 'button', href: `#/puzzles/play?mode=opening&op=${ch.id}`, title: 'Tácticas de partidas reales de este capítulo' }, icon('puzzle'), 'Puzzles')) : '');
   }
 
   // planes que el motor confirma en la posición del nodo (si te toca a ti)

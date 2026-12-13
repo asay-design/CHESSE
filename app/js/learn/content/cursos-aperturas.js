@@ -159,3 +159,106 @@ export const CURSO_CARO = {
     }),
   ],
 };
+
+export const CURSO_DAMA = {
+  id: 'curso-dama',
+  rep: 'dama',
+  title: 'Curso: el Gambito de Dama',
+  desc: 'Con blancas contra 1…d5: la Ortodoxa, el Aceptado, la Eslava y las defensas raras.',
+  icon: 'book',
+  examSize: 10,
+  examPass: 8,
+  trainer: true,
+  parallel: true,
+  alwaysOpen: true,
+  noPlacement: true,
+  band: 'Cursos de apertura · gambitos',
+  lessons: [
+    lesson('dama', 'gd-ortodoxa', {
+      intro: '**2…e6** (Ortodoxa) sostiene d5, pero encierra el alfil de c8.\n\nTu sistema es el **Cambio**:\n1. **3.Cc3 Cf6 4.cxd5 exd5**: aclaras el centro y fijas su estructura.\n2. **5.Ag5**, luego **e3, Ad3, Dc2, Cf3** y enroque.\n3. Plan: el **ataque de minorías**, **Tab1, b4 y b5**, contra sus peones de c6 y d5.\n\nTambién verás **4…Cxd5** (gran centro con **e4**), **3…Ae7** (alfil a **f4**) y la **Tarrasch 3…c5**, donde las negras aceptan un peón aislado.',
+      summary: '**Claves de la Ortodoxa**\n• Cambio en d5 y Ag5; después e3, Ad3, Dc2, Cf3 y enroque.\n• Ataque de minorías: b4-b5 para dejarle un peón débil en c6.\n• 4…Cxd5 → 5.e4: gran centro.\n• Tarrasch: fianchetto (g3, Ag2) y presión contra el peón aislado de d5.',
+      quizzes: [
+        q('En el Cambio, ¿qué plan sigues después de enrocar?', ['El ataque de minorías: b4 y b5', 'Enroque largo y g4', 'Cambiar las damas enseguida']),
+        q('Tras 4.cxd5 recapturan 4…Cxd5. ¿Qué haces?', ['5.e4, ocupando el centro con tiempo', '5.Ag5', '5.g3']),
+        q('Contra la Tarrasch, ¿dónde colocas el alfil de f1?', ['En g2, presionando el peón de d5', 'En d3', 'En b5']),
+      ],
+    }),
+    lesson('dama', 'gd-aceptado', {
+      intro: '**2…dxc4** (Aceptado): se comen el peón, pero no podrán quedárselo.\n\nTu respuesta: **3.e4**, todo el centro. Luego recuperas el peón con **Axc4**.\n• **3…e5**: **4.Cf3 exd4 5.Axc4**, enroque y **Db3** contra b7.\n• **3…Cf6**: **4.e5 Cd5 5.Axc4**: espacio y tiempo.\n• **3…c5**: **4.d5**, un peón incómodo en el centro.\n• **3…b5?!**: **a4** y **Cc3**: el peón de b5 cae.',
+      summary: '**Claves del Aceptado**\n• 3.e4 y Axc4: el peón vuelve siempre.\n• Db3 ataca b7 (y f7).\n• Si sostienen c4 con …b5, ataca la cadena con a4.',
+      quizzes: [
+        q('Contra 2…dxc4, ¿qué juegas?', ['3.e4, ocupando todo el centro', '3.Da4+ siempre', '3.b3']),
+        q('Si intentan sostener c4 con …b5, ¿cómo atacas la cadena?', ['Con a4', 'Con h4', 'Con Ae3']),
+        q('Tras 3…Cf6, ¿qué haces con el peón de e4?', ['Lo avanzas a e5 echando al caballo', 'Lo defiendes con f3', 'Lo cambias']),
+      ],
+    }),
+    lesson('dama', 'gd-eslava', {
+      intro: '**2…c6** (Eslava) sostiene d5 sin encerrar el alfil de c8.\n\nTu sistema es la **Eslava lenta**: **3.Cf3 Cf6 4.e3**. Sólido y fácil:\n• **4…Af5**: **cxd5** y **Db3**: sin el alfil en c8, el peón de b7 sufre.\n• **4…Ag4**: **h3**, y te quedas la pareja de alfiles.\n• **4…e6** (Semieslava): **Cc3, Dc2, Ad3** y luego **e4**.\n• **3…dxc4**: **e3**, y si lo defienden con …b5, **a4** y **b3**.',
+      summary: '**Claves de la Eslava**\n• 4.e3: sólido; el alfil de f1 recupera c4.\n• Si su alfil sale (…Af5, …Ag4): ataca b7 con Db3 o pide la pareja de alfiles con h3.\n• Semieslava: Dc2 y el avance e4.\n• Contra …b5: a4 y b3.',
+      quizzes: [
+        q('En la Eslava, cuando el alfil negro sale a f5, ¿qué peón suyo queda débil?', ['b7', 'h7', 'e6']),
+        q('Contra 4…Ag4, ¿qué consigues con h3?', ['La pareja de alfiles', 'Ganar un peón', 'Enrocar antes']),
+        q('En la Semieslava, ¿qué avance central preparas con Dc2?', ['e4', 'f4', 'b4']),
+      ],
+    }),
+    lesson('dama', 'gd-otras', {
+      intro: 'Defensas menos comunes:\n• **Albin 2…e5**: acepta con **3.dxe5**. Tras **3…d4 4.Cf3 Cc6 5.g3**, fianchetto y enroque: tienes un peón de más. ¡No juegues **4.e3?**: tras …Ab4+ y …dxe3 hay una trampa que acaba en coronación!\n• **Chigorin 2…Cc6**: **3.Cf3 Ag4 4.cxd5**, y te quedas la pareja de alfiles.\n• **Báltica 2…Af5**: **3.cxd5**, y su alfil acaba cambiado por tu caballo.\n• **Marshall 2…Cf6**: **3.cxd5** y luego **Cf3, Cbd2 y e4**.',
+      summary: '**Claves**\n• Albin: 3.dxe5, Cf3, g3 y enroque. Nunca 4.e3.\n• Chigorin y Báltica: la pareja de alfiles es tuya.\n• Marshall: te comes d5 y preparas e4.\n\n(Este curso empieza con 1…d5. Si contestan a 1.d4 con 1…Cf6 u otra jugada, hará falta otro sistema.)',
+      quizzes: [
+        q('Contra el Contragambito Albin, ¿qué jugada debes evitar tras 3.dxe5 d4?', ['4.e3, por una trampa', '4.Cf3', '5.g3']),
+        q('Contra la Chigorin y la Báltica, ¿qué ventaja suele quedarte?', ['La pareja de alfiles', 'Un peón de más', 'El enroque largo']),
+      ],
+    }),
+  ],
+};
+
+export const CURSO_ALIEN = {
+  id: 'curso-alien',
+  rep: 'alien',
+  title: 'Curso: el Gambito Alien',
+  desc: 'Con blancas contra la Caro-Kann: el sacrificio 6.Cxf7!?, sus trampas y qué hacer si lo evitan.',
+  icon: 'book',
+  examSize: 10,
+  examPass: 8,
+  trainer: true,
+  parallel: true,
+  alwaysOpen: true,
+  noPlacement: true,
+  band: 'Cursos de apertura · gambitos',
+  lessons: [
+    lesson('alien', 'al-sacrificio', {
+      fen: fenAfter('al-main', 10),
+      intro: '**El Gambito Alien.** Tras **4…Cf6 5.Cg5 h6** sacrificas el caballo: **6.Cxf7!? Rxf7 7.Cf3**.\n\n**Aviso honesto:** Stockfish dice que las negras están mejor (unos dos peones). Es un **arma de sorpresa**: su rey queda al descubierto y defenderse cuesta mucho, sobre todo con poco tiempo.\n\nContra **7…c5**, la defensa principal:\n• **8.Ac4+** y, tras **8…e6**, **De2, Ad2 y enroque largo**; luego **h4** contra el rey.\n• **8…Re8**: **Dd3** y **Dg6+**.\n• **8…Cd5**: **Ce5+** y **Dh5**.\n• **8…Ae6??**: **Ce5+** y **Axe6**: ¡ganas!',
+      summary: '**Claves del sacrificio**\n• 6.Cxf7 Rxf7 7.Cf3: desarrollo antes que material.\n• 8.Ac4+: el alfil en la diagonal de su rey.\n• Enroque largo y los peones del flanco de rey al ataque.\n• Los saltos del caballo a e5 con jaque castigan cualquier imprecisión.',
+      quizzes: [
+        q('¿Qué dice Stockfish del sacrificio 6.Cxf7?', ['Que es dudoso: las negras están mejor si se defienden bien', 'Que gana a la fuerza', 'Que es un error de principiante']),
+        q('Tras 7…c5 8.Ac4+ Ae6??, ¿cómo lo castigas?', ['9.Ce5+ y luego Axe6', '9.Axe6+', '9.dxc5']),
+        q('En la línea principal, ¿dónde enrocas?', ['Largo, para atacar con los peones del flanco de rey', 'Corto', 'No enrocas']),
+      ],
+    }),
+    lesson('alien', 'al-defensas', {
+      intro: 'Si en vez de 7…c5 se defienden de otra forma, el plan es el mismo: **desarrollo rápido** y **líneas abiertas** contra un rey sin enroque.\n• **7…e6**: **Ae3, Ad3, De2** y enroque largo.\n• **7…Ae6**: **Ad3**; si atacan tu centro, **dxc5**; luego enroque y **Af4**.\n• **7…Af5**: **Ce5+**, **g4** persiguiendo al alfil y **Ac4** contra e6.',
+      summary: '**Claves**\n• Rey en el centro → abre columnas (dxc5, Te1).\n• Cada jaque de caballo en e5 gana tiempo.\n• Persigue a sus piezas con los peones (g4).',
+      quizzes: [
+        q('Contra un rey sin enroque, ¿qué te conviene?', ['Abrir líneas', 'Cerrar el centro', 'Cambiar las damas']),
+        q('Tras 7…Af5 8.Ce5+ Re8, ¿cómo persigues al alfil?', ['9.g4', '9.Ad3', '9.h3']),
+      ],
+    }),
+    lesson('alien', 'al-quinta', {
+      intro: 'Tras **5.Cg5** no todos juegan …h6 enseguida. Si **defienden f7 antes de echar al caballo**, no hay sacrificio: lo retiras a **f3** y juegas normal.\n• **5…e6**: **Ad3** y, tras …h6, **C5f3**.\n• **5…Af5** o **5…Ag4**: cambia alfiles con **Ad3** y recaptura con la dama.\n• **5…c5**: **Ac4** contra f7 y **Ce2**.',
+      summary: '**Claves**\n• Sin …h6 con f7 débil no hay Cxf7: el sacrificio necesita un rey sin defensores.\n• Cambia alfiles con Ad3 y saca la dama.\n• Cuando echen al caballo de g5, retíralo a f3.',
+      quizzes: [
+        q('Tras 5…e6 6.Ad3 h6, ¿sacrificas en f7?', ['No: f7 está defendido; retiras el caballo a f3', 'Sí, siempre', 'Sí, pero con el alfil']),
+        q('Contra 5…Af5, ¿qué juegas?', ['6.Ad3, ofreciendo cambiar alfiles', '6.g4', '6.Cxf7']),
+      ],
+    }),
+    lesson('alien', 'al-otras', {
+      intro: 'Si no juegan 4…Cf6 no hay Gambito Alien, pero tienes planes claros:\n• **4…Af5**: **Cg3** atacando al alfil, **h4-h5** para ganar espacio y **Ad3** para cambiarlo.\n• **4…Cd7**: ¡también **5.Cg5**! Con **Ad3**, **C1f3** y **De2** presionas e6.\n\n**La trampa:** tras **5.Cg5 Cgf6 6.Ad3**, si juegan **6…h6??**, **7.Ce6!**: si toman con **…fxe6**, **Ag6** es mate.',
+      summary: '**Claves**\n• 4…Af5 → Cg3, h4-h5 y Ad3.\n• 4…Cd7 → Cg5, Ad3, C1f3 y De2.\n• La trampa: 6…h6?? 7.Ce6! y Ag6#.',
+      quizzes: [
+        q('Tras 4…Cd7 5.Cg5 Cgf6 6.Ad3 h6??, ¿qué juegas?', ['7.Ce6!, y si …fxe6, Ag6 mate', '7.C5f3', '7.Cxf7']),
+        q('Contra 4…Af5 5.Cg3 Ag6, ¿qué avance de peón gana espacio?', ['6.h4', '6.f4', '6.c4']),
+      ],
+    }),
+  ],
+};

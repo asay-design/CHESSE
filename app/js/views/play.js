@@ -141,6 +141,14 @@ async function setupScreen(root) {
   const custom = h('div', { class: 'custom-time' }, h('label', {}, cMin, ' minutos'), h('label', {}, '+ ', cInc, ' s por jugada'));
   const showCustom = () => { custom.hidden = time !== 'custom'; };
   showCustom();
+  // con blancas hay varios repertorios (Escocesa, Gambito de Dama, Gambito Alien): eliges cuál juega el bot
+  const whiteReps = Object.values(REPERTOIRE).filter((r) => r.color === 'w');
+  let repW = localStorage.getItem('chesse:repW');
+  if (!REPERTOIRE[repW] || REPERTOIRE[repW].color !== 'w') repW = whiteReps[0].id;
+  const repWEl = h('div', {}, h('label', {}, 'Repertorio con blancas'),
+    seg(Object.fromEntries(whiteReps.map((r) => [r.id, r.name])), () => repW, (v) => { repW = v; localStorage.setItem('chesse:repW', v); }));
+  const showRepW = () => { repWEl.hidden = opening !== 'rep' || color === 'b'; };
+  showRepW();
   const coachBox = h('input', { type: 'checkbox', checked: settings.get('coach') === 'on', onchange: (e) => settings.set('coach', e.target.checked ? 'on' : 'off') });
 
   root.replaceChildren(h('div', { class: 'card setup' },
@@ -149,11 +157,12 @@ async function setupScreen(root) {
     seg({ ladder: ['trophy', 'Escalera de rivales'], free: ['sliders', 'Partida libre'], ...(claudeOk ? { claude: ['chat', 'Contra Claude'] } : {}) }, () => mode, (v) => { mode = v; settings.set('playMode', v); }, showMode),
     ladderEl, freeEl, claudeEl,
     h('label', {}, 'Juegas con'),
-    seg({ w: 'Blancas', b: 'Negras', r: 'Al azar' }, () => color, (v) => { color = v; }),
+    seg({ w: 'Blancas', b: 'Negras', r: 'Al azar' }, () => color, (v) => { color = v; }, showRepW),
     extras = h('div', {},
     h('label', {}, 'Apertura'),
-    seg({ free: ['pawn', 'Libre'], rep: ['book', 'Mi repertorio'] }, () => opening, (v) => { opening = v; settings.set('openingMode', v); }),
-    h('p', { class: 'muted small' }, 'Con «Mi repertorio», el bot juega las líneas que estudias: Escocesa si llevas blancas, Caro-Kann si llevas negras. Si te sales de la teoría, te avisa.'),
+    seg({ free: ['pawn', 'Libre'], rep: ['book', 'Mi repertorio'] }, () => opening, (v) => { opening = v; settings.set('openingMode', v); }, showRepW),
+    h('p', { class: 'muted small' }, 'Con «Mi repertorio», el bot juega las líneas que estudias: con blancas, el repertorio que elijas; con negras, la Caro-Kann. Si te sales de la teoría, te avisa.'),
+    repWEl,
     h('label', {}, 'Ritmo'),
     seg(TIME_LABEL, () => time, (v) => { time = v; }, showCustom),
     custom,
@@ -175,7 +184,7 @@ async function setupScreen(root) {
       }
       const bot = mode === 'ladder' ? botById(botId) : null;
       const g = newGame({ level: bot ? bot.level : level, botId: bot?.id || null, userColor, time: tc ? `${tc[0]}+${tc[1]}` : 'inf', tc, coach: coachBox.checked,
-        rep: opening === 'rep' ? repForColor(userColor)?.id : null });
+        rep: opening === 'rep' ? (userColor === 'w' ? repW : repForColor(userColor)?.id) : null });
       await store.set('current', g);
       await playEngine().newGame();
       gameScreen(root, g);

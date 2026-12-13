@@ -64,7 +64,7 @@ export async function viewPuzzlesHome(root) {
       h('a', { class: 'mode', href: '#/puzzles/play?mode=rush' }, h('strong', {}, icon('zap'), 'Contrarreloj'), h('span', {}, `3 minutos, 3 fallos. Récord: ${s.rushBest || 0}`)),
       h('a', { class: 'mode', href: '#/learn/visual' }, h('strong', {}, icon('eye'), 'Visualización'), h('span', {}, 'Lee unas jugadas sin moverlas y encuentra la siguiente. Entrena el cálculo.')),
       ...Object.entries(CALC_MODES).map(([k, m]) => h('a', { class: 'mode', href: `#/puzzles/calc/${k}` }, h('strong', {}, icon(m.icon), m.title), h('span', {}, m.desc))),
-      ...Object.values(REPERTOIRE).map((rep) => h('a', { class: 'mode', href: `#/puzzles/play?mode=opening&op=${rep.id}` }, h('strong', {}, icon('book'), rep.name), h('span', {}, `Tácticas de partidas reales de tu ${rep.name}, con ${rep.color === 'w' ? 'blancas' : 'negras'}.`))),
+      ...Object.values(REPERTOIRE).filter((rep) => !rep.noPuzzles).map((rep) => h('a', { class: 'mode', href: `#/puzzles/play?mode=opening&op=${rep.id}` }, h('strong', {}, icon('book'), rep.name), h('span', {}, `Tácticas de partidas reales de tu ${rep.name}, con ${rep.color === 'w' ? 'blancas' : 'negras'}.`))),
     ),
     h('div', { class: 'card' }, h('label', {}, 'Dificultad: '), diffSel),
     weak.length || fundamentals.length ? h('div', { class: 'card' },

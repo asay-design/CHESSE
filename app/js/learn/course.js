@@ -7,11 +7,11 @@ import { APERTURAS, APERTURAS2 } from './content/aperturas.js';
 import { TACTICA2, ESTRATEGIA, FINALES2 } from './content/intermedio.js';
 import { FINALES } from './content/finales.js';
 import { TACTICA3, ESTRATEGIA2, FINALES3 } from './content/avanzado.js';
-import { CURSO_ESCOCESA, CURSO_CARO } from './content/cursos-aperturas.js';
+import { CURSO_ESCOCESA, CURSO_CARO, CURSO_DAMA, CURSO_ALIEN } from './content/cursos-aperturas.js';
 import { Chess, tryMove } from '../util.js';
 import { loadPuzzles } from '../puzzles.js';
 
-export const UNITS = [PIEZAS, REGLAS, TACTICA, MATES, APERTURAS, FINALES, TACTICA2, ESTRATEGIA, APERTURAS2, FINALES2, TACTICA3, ESTRATEGIA2, FINALES3, CURSO_ESCOCESA, CURSO_CARO];
+export const UNITS = [PIEZAS, REGLAS, TACTICA, MATES, APERTURAS, FINALES, TACTICA2, ESTRATEGIA, APERTURAS2, FINALES2, TACTICA3, ESTRATEGIA2, FINALES3, CURSO_ESCOCESA, CURSO_CARO, CURSO_DAMA, CURSO_ALIEN];
 PIEZAS.band = 'Nivel inicial · hasta 800';
 
 // ---------------------------------------------------------------- solo se pregunta lo explicado

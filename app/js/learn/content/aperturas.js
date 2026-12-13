@@ -4,6 +4,7 @@
 import { Chess } from '../../util.js';
 
 import { ESC_TRONCO, CARO_TRONCO, CHAPTERS, OLD_CHAPTER, OLD_ALT, EXTRA_LINES } from './lineas.js';
+import { DAMA, ALIEN } from './gambitos.js';
 
 export const REPERTOIRE = {
   escocesa: {
@@ -160,10 +161,13 @@ function expand(line) {
 }
 // Capítulos: las líneas antiguas reciben su capítulo, se añaden las nuevas y se
 // ordenan por capítulo (el orden del entrenador y de los cursos).
+// Gambitos con blancas (gambitos.js): ya traen sus capítulos.
+REPERTOIRE.dama = DAMA;
+REPERTOIRE.alien = ALIEN;
 for (const rep of Object.values(REPERTOIRE)) {
-  rep.chapters = CHAPTERS[rep.id];
-  for (const l of rep.lines) { l.chapter = OLD_CHAPTER[l.id]; if (OLD_ALT[l.id]) l.alt = true; }
-  rep.lines.push(...EXTRA_LINES[rep.id]);
+  rep.chapters ||= CHAPTERS[rep.id];
+  for (const l of rep.lines) { if (OLD_CHAPTER[l.id]) l.chapter = OLD_CHAPTER[l.id]; if (OLD_ALT[l.id]) l.alt = true; }
+  rep.lines.push(...(EXTRA_LINES[rep.id] || []));
   const order = rep.chapters.map((c) => c.id);
   rep.lines = rep.lines.map((l, i) => [l, i]).sort((a, b) => order.indexOf(a[0].chapter) - order.indexOf(b[0].chapter) || a[1] - b[1]).map(([l]) => l);
 }
